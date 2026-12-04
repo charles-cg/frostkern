@@ -23,6 +23,17 @@ def main():
                    'tests/test_zigbee_diagnostics.c','-o',temp/'diag'])
         run([temp/'diag'])
         flow=(ROOT/'STM32_WPAN/App/app_zigbee_flow.c').read_text()
+        battery=(ROOT/'STM32_WPAN/App/app_zigbee_battery.c').read_text()
+        (temp/'zigbee_battery_callback.inc').write_text(pipeline.function(battery,'APP_ZIGBEE_BatteryReport'))
+        start=task.index('{',task.index('command.type == APP_ZB_COMMAND_BATTERY_RECEIVED'))
+        depth=0
+        for end in range(start,len(task)):
+            if task[end]=='{':depth+=1
+            elif task[end]=='}':
+                depth-=1
+                if depth==0:break
+        (temp/'zigbee_battery_dispatch.inc').write_text(
+            'static void Integration_DispatchBattery(AppZbCommand command)\n'+task[start:end+1]+'\n')
         (temp/'zigbee_flow_callback.inc').write_text(pipeline.function(flow,'APP_ZIGBEE_FlowReport'))
         (temp/'zigbee_report_callback.inc').write_text(pipeline.function(endpoint,'APP_ZIGBEE_TemperatureReport'))
         start=task.index('{',task.index('command.type == APP_ZB_COMMAND_TEMP_RECEIVED'))

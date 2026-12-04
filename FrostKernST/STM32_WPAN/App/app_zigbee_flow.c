@@ -349,6 +349,10 @@ void APP_ZIGBEE_ProcessReportRecovery(void)
             (uint32_t)(now - status.flow_report_at_ms) > 30000U) {
             APP_ZIGBEE_ConfigureFlowReports(id, address);
         }
+        if ((status.reports_seen & APP_SAMPLE_VALID_BATTERY) == 0U ||
+            (uint32_t)(now - status.battery_report_at_ms) > 30000U) {
+            APP_ZIGBEE_ConfigureBatteryReports(id, address);
+        }
     }
 #endif
 }

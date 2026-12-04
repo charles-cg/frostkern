@@ -598,6 +598,7 @@ static void APP_ZIGBEE_NwkFormOrJoinTask(void *argument)
         APP_ZIGBEE_ProcessReportRecovery();
         APP_ZIGBEE_ProcessTemperatureReportRetries();
         APP_ZIGBEE_ProcessFlowReportRetries();
+        APP_ZIGBEE_ProcessBatteryReportRetries();
 #if APP_NETWORK_RECOVERY_ENABLED
         APP_ZIGBEE_ProcessRecovery();
 #endif
@@ -652,6 +653,7 @@ static void APP_ZIGBEE_NwkFormOrJoinTask(void *argument)
                     nodeId,
                     command.short_address);
                 APP_ZIGBEE_ConfigureFlowReports(nodeId, command.short_address);
+                APP_ZIGBEE_ConfigureBatteryReports(nodeId, command.short_address);
             }
         }
         else if (
@@ -690,6 +692,25 @@ static void APP_ZIGBEE_NwkFormOrJoinTask(void *argument)
                                  ": measurement unavailable",
                                  LOG_NUMBER64(ieee));
                 }
+            }
+        }
+        else if (command.type == APP_ZB_COMMAND_BATTERY_RECEIVED)
+        {
+            uint64_t ieee = command.ieee_address;
+            if (ieee == 0U && command.short_address < 0xFFF8U) {
+                ieee = ZbNwkAddrLookupExt(stZigbeeAppInfo.pstZigbee,
+                                         command.short_address);
+            }
+            if (!AppIpc_SaveSlaveBattery(ieee, command.battery_mv,
+                                        command.battery_percent, command.battery_valid)) {
+                LOG_ERROR_APP("Could not save Slave battery");
+            } else if (command.battery_valid) {
+                LOG_INFO_APP("Battery report from " LOG_DISPLAY64()
+                    ": %u mV percent_code=%u (255=unknown)", LOG_NUMBER64(ieee),
+                    (unsigned int)command.battery_mv, (unsigned int)command.battery_percent);
+            } else {
+                LOG_INFO_APP("Battery report from " LOG_DISPLAY64() ": measurement unavailable",
+                    LOG_NUMBER64(ieee));
             }
         }
         else if (command.type == APP_ZB_COMMAND_FLOW_RECEIVED)

@@ -313,6 +313,7 @@ void APP_ZIGBEE_ConfigEndpoints(void)
 #endif
 
   APP_ZIGBEE_ConfigFlowEndpoint();
+  APP_ZIGBEE_ConfigBatteryEndpoint();
   /* USER CODE END APP_ZIGBEE_ConfigEndpoints2 */
 }
 

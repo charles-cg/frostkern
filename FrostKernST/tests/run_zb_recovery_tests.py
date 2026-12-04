@@ -50,6 +50,8 @@ void APP_ZIGBEE_ProcessSlaveRejoin(void);
 void APP_ZIGBEE_ServiceMeasurements(void);
 void APP_ZIGBEE_UpdateFlow(void);
 void APP_ZIGBEE_ProcessFlowReportRetries(void);
+void APP_ZIGBEE_ProcessBatteryReportRetries(void);
+void APP_ZIGBEE_ConfigureBatteryReports(uint8_t,uint16_t);
 void APP_ZIGBEE_ProcessReportRecovery(void);
 void APP_ZIGBEE_ConfigureFlowReports(uint8_t,uint16_t);
 void APP_ZIGBEE_ProcessTemperatureReportRetries(void);

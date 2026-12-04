@@ -93,10 +93,11 @@ int main(void)
     assert(AppIpc_ReadLocalStatus(&status));
     int16_t measured=status.latest_sample.temperature_centi_c;
     assert(measured>=2498&&measured<=2502);
-    assert(status.latest_sample.valid==(APP_SAMPLE_VALID_TEMP|APP_SAMPLE_VALID_FLOW));
+    assert(status.latest_sample.valid==(APP_SAMPLE_VALID_TEMP|APP_SAMPLE_VALID_FLOW|APP_SAMPLE_VALID_BATTERY));
     assert(status.latest_sample.flow_ml_min==1000U); /* Includes counter rollover. */
-    assert(status.latest_sample.battery_percent==APP_BATTERY_PERCENT_UNKNOWN);
-    assert((status.latest_sample.valid&APP_SAMPLE_VALID_BATTERY)==0U);
+    assert(status.latest_sample.battery_mv==2983U);
+    assert(status.latest_sample.battery_percent==AppBattery_Percent(2983U));
+    assert((status.latest_sample.valid&APP_SAMPLE_VALID_BATTERY)!=0U);
     assert(adcReads==2U&&stopCalls==1U);
     assert(status.latest_sample.timestamp_ms==HAL_GetTick());
     assert(status.latest_sample.source_node_id==APP_NODE_UNASSIGNED);
@@ -130,7 +131,8 @@ int main(void)
     assert((status.latest_sample.valid&APP_SAMPLE_VALID_TEMP)==0U);
     adcRaw=2844U;timeoutRank=2U;RunSensor(1U);assert(AppIpc_ReadLocalStatus(&status));
     assert(adcReads==1U&&stopCalls==1U);
-    assert((status.latest_sample.valid&APP_SAMPLE_VALID_TEMP)==0U);
+    assert((status.latest_sample.valid&APP_SAMPLE_VALID_TEMP)!=0U);
+    assert((status.latest_sample.valid&APP_SAMPLE_VALID_BATTERY)==0U);
     timeoutRank=1U;RunSensor(1U);assert(AppIpc_ReadLocalStatus(&status));
     assert(adcReads==0U&&stopCalls==1U);
     assert((status.latest_sample.valid&APP_SAMPLE_VALID_TEMP)==0U);

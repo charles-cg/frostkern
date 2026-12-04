@@ -68,6 +68,7 @@ static void showFrame(const AppUartFrame *f) {
     case APP_UART_PONG: expected = 6; break;
     case APP_UART_TELEMETRY_TEMP: expected = 21; break;
     case APP_UART_TELEMETRY_FLOW: expected = 23; break;
+    case APP_UART_TELEMETRY_BATTERY: expected = 22; break;
     case APP_UART_DEVICE_JOINED: expected = 10; break;
     default:
       Serial.printf("[UART] tipo=0x%02X len=%u seq=%u (sin decodificar)\r\n",
@@ -93,6 +94,26 @@ static void showFrame(const AppUartFrame *f) {
     Serial.printf("[REGISTRO] Slave %u IEEE=", p[1]);
     printIeee(p + 2);
     Serial.println();
+  } else if (f->type == APP_UART_TELEMETRY_BATTERY) {
+    const uint8_t flags = p[10];
+    const bool stale = (flags & APP_UART_TEMP_STALE) != 0;
+    const bool seen = (flags & APP_UART_TEMP_REPORT_SEEN) != 0;
+    const bool valid = (flags & APP_UART_TEMP_VALID) != 0 && !stale && seen;
+    const uint16_t mv = (uint16_t)p[11] | ((uint16_t)p[12] << 8U);
+    const uint8_t percent = p[13];
+    Serial.printf("[BATTERY] Slave %u IEEE=", p[1]);
+    printIeee(p + 2);
+    if (valid) {
+      Serial.printf(" V=%u mV (%u.%03u V)", (unsigned)mv,
+                    (unsigned)(mv / 1000U), (unsigned)(mv % 1000U));
+      if (percent <= 100U) Serial.printf(" remaining_est=%u%%", (unsigned)percent);
+      else Serial.print(" remaining_est=NO DISPONIBLE");
+    } else Serial.print(" V=NO DISPONIBLE remaining_est=NO DISPONIBLE");
+    Serial.printf(" valid=%u stale=%u report_seen=%u updated_at_ms=%lu age_ms=",
+                  valid, stale, seen, (unsigned long)read32(p + 14));
+    const uint32_t age = read32(p + 18);
+    if (age == UINT32_MAX) Serial.println("sin reporte");
+    else Serial.println((unsigned long)age);
   } else if (f->type == APP_UART_TELEMETRY_FLOW) {
     const uint8_t flags = p[10];
     const bool stale = (flags & APP_UART_TEMP_STALE) != 0;
@@ -231,7 +252,7 @@ static void commandLine(char *line){
   if(count==5 && strcmp(tokens[0],"AUTO")==0){
     bool ok=true;for(unsigned i=0;i<4;i++)ok=ok && parseInteger(tokens[i+1],&v[i]);
     if(ok && v[0]<v[1] && v[1]<v[2] && v[3]>=1 && v[3]<=100){
-      const uint8_t target[8]={0x00,0x80,0xE1,0xFF,0xFE,0x32,0xFC,0x18};
+      const uint8_t target[8]={0x00,0x80,0xE1,0xFF,0xFE,0x32,0xFD,0x70};
       p[0]=1;memcpy(p+1,target,8);write16(p+9,(int)v[0]);write16(p+11,(int)v[1]);write16(p+13,(int)v[2]);p[15]=(uint8_t)v[3];
       sendCommand(APP_UART_SET_AUTO_FAN,p,16);return;
     }
@@ -261,7 +282,7 @@ void setup() {
   AppUartParser_Init(&parser);
   const uint32_t start = millis();
   while (!Serial && (uint32_t)(millis() - start) < 2500U) delay(10);
-  Serial.println("\r\nFrostKern: receptor UART v1 + temperatura/caudal para XIAO ESP32-C5");
+  Serial.println("\r\nFrostKern: receptor UART v1 + temperatura/caudal/bateria para XIAO ESP32-C5");
   Serial.println("RX=D7/GPIO12, 115200 8N1. D6 -> PA11 para comandos.");
   const esp_reset_reason_t reason = esp_reset_reason();
   Serial.printf("[BOOT] reset_reason=%d %s\r\n", (int)reason, resetReasonName(reason));

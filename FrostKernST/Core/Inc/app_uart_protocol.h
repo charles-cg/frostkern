@@ -21,6 +21,7 @@
 #define APP_UART_SET_SETPOINT 0x21U /* Reserved; this version returns NACK. */
 #define APP_UART_MASTER_AIR 0x13U
 #define APP_UART_FAN_STATUS 0x14U
+#define APP_UART_TELEMETRY_BATTERY 0x15U /* 22 bytes; independent freshness */
 #define APP_UART_SET_AC_FAN 0x22U
 #define APP_UART_SET_AUTO_FAN 0x23U
 #define APP_UART_FAN_BENCH 0x24U

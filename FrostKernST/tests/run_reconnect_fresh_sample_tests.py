@@ -9,6 +9,7 @@ def main():
     source=(ROOT/'STM32_WPAN/App/app_zigbee_refresh.c').read_text()
     endpoint=(ROOT/'STM32_WPAN/App/app_zigbee_endpoint.c').read_text()
     flow=(ROOT/'STM32_WPAN/App/app_zigbee_flow.c').read_text()
+    battery=(ROOT/'STM32_WPAN/App/app_zigbee_battery.c').read_text()
     with tempfile.TemporaryDirectory(prefix='frostkern-fresh-') as d:
         p=Path(d)
         for label,name in [('request_sample','RequestSample'),('invalidate','InvalidateAttributes'),
@@ -18,6 +19,7 @@ def main():
             (p/f'fresh_{label}.inc').write_text(pipeline.function(source,name))
         (p/'fresh_temperature.inc').write_text(pipeline.function(endpoint,'APP_ZIGBEE_UpdateTemperature'))
         (p/'fresh_flow.inc').write_text(pipeline.function(flow,'APP_ZIGBEE_UpdateFlow'))
+        (p/'fresh_battery.inc').write_text(pipeline.function(battery,'APP_ZIGBEE_UpdateBattery'))
         flags=['gcc','-std=c11','-Wall','-Wextra','-Werror','-pedantic','-g',
                '-fsanitize=address,undefined','-fno-omit-frame-pointer','-DROLE_SLAVE=1',
                '-Itests/integration/fakes','-Itests/integration','-ICore/Inc','-I'+str(p)]

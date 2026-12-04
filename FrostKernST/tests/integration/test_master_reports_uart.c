@@ -10,6 +10,7 @@
 
 #define APP_ZIGBEE_ENDPOINT 17U
 #include "app_flow_report.h"
+#include "app_battery.h"
 #define ZCL_TEMP_MEAS_ATTR_MEAS_VAL 0U
 #define ZCL_TEMP_MEAS_UNKNOWN 0x8000U
 #define ZB_APSDE_ADDRMODE_EXT 3
@@ -39,6 +40,8 @@ static uint64_t ZbNwkAddrLookupExt(void *zb,uint16_t address)
 }
 
 static unsigned int tempConfigs,flowConfigs;
+static void APP_ZIGBEE_ConfigureBatteryReports(uint8_t id,uint16_t address)
+{assert(id==1U&&address==0x1234U);}
 static void APP_ZIGBEE_ConfigureTemperatureReports(uint8_t id,uint16_t address)
 {assert(id==1U&&address==0x1234U);++tempConfigs;}
 static void APP_ZIGBEE_ConfigureFlowReports(uint8_t id,uint16_t address)
@@ -50,6 +53,8 @@ static void APP_ZIGBEE_ConfigureFlowReports(uint8_t id,uint16_t address)
 #include "zigbee_master_dispatch.inc"
 #include "zigbee_flow_callback.inc"
 #include "zigbee_flow_dispatch.inc"
+#include "zigbee_battery_callback.inc"
+#include "zigbee_battery_dispatch.inc"
 #include "../../Core/Src/app_uart_bridge.c"
 
 UART_HandleTypeDef huart2;
@@ -61,6 +66,7 @@ static unsigned int Drain(void)
     unsigned int count=0U;AppZbCommand command;
     while(xQueueReceive(qZbCommand,&command,0U)==pdPASS){
         if(command.type==APP_ZB_COMMAND_TEMP_RECEIVED)Integration_DispatchTemperature(command);
+        else if(command.type==APP_ZB_COMMAND_BATTERY_RECEIVED)Integration_DispatchBattery(command);
         else {assert(command.type==APP_ZB_COMMAND_FLOW_RECEIVED);Integration_DispatchFlow(command);}
         ++count;
     }
@@ -274,6 +280,42 @@ int main(int argc,char **argv)
     Integration_MutexAllowed=false;
     assert(!AppIpc_InvalidateSlaveMeasurements(UINT64_C(0x00124B000ABCDEF0)));
     Integration_MutexAllowed=true;
+    /* Battery has its own validity and timestamp, including atomic percent. */
+    Integration_TimeMs=600000U;source.src.nwkAddr=0x1234U;
+    PublishBattery(1U);assert(lastFrame.type==0x15U&&lastFrame.length==22U);
+    assert(lastFrame.payload[10]==0U&&lastFrame.payload[13]==255U);
+    uint8_t battery[8]={0x4CU,0x1DU,50U,0U,0xFEU,0xFFU,0x30U,1U};
+    APP_ZIGBEE_BatteryReport(NULL,NULL,&source,0U,ZCL_DATATYPE_UNSIGNED_32BIT,battery,8U,NULL);
+    assert(Drain()==1U&&AppIpc_ReadSlaveStatus(1U,&status));
+    assert(status.latest_sample.battery_mv==7500U&&status.latest_sample.battery_percent==50U);
+    PublishBattery(1U);assert(lastFrame.payload[10]==5U&&lastFrame.payload[13]==50U);
+    assert(lastFrame.payload[11]==0x4CU&&lastFrame.payload[12]==0x1DU);
+    assert(Read32(lastFrame.payload+14)==600000U&&Read32(lastFrame.payload+18)==0U);
+    Integration_TimeMs+=180010U;
+    Report(&source,2500);assert(Drain()==1U);
+    PublishBattery(1U);assert(lastFrame.payload[10]==6U&&lastFrame.payload[13]==255U);
+    assert(Read32(lastFrame.payload+18)==180010U);
+    source.src.nwkAddr=0x5678U;battery[0]=0x18U;battery[1]=0x15U;battery[2]=0U; // 5400 mV, 0%
+    APP_ZIGBEE_BatteryReport(NULL,NULL,&source,0U,ZCL_DATATYPE_UNSIGNED_32BIT,battery,4U,NULL);
+    assert(Drain()==1U);PublishBattery(2U);
+    assert(lastFrame.payload[10]==5U&&lastFrame.payload[13]==0U&&lastFrame.payload[9]==0xF1U);
+    battery[2]=255U; // Valid voltage with unknown remaining estimate.
+    APP_ZIGBEE_BatteryReport(NULL,NULL,&source,0U,ZCL_DATATYPE_UNSIGNED_32BIT,battery,4U,NULL);
+    assert(Drain()==1U);PublishBattery(2U);assert(lastFrame.payload[10]==5U&&lastFrame.payload[13]==255U);
+    battery[2]=101U; // Malformed percentage invalidates this received measurement.
+    APP_ZIGBEE_BatteryReport(NULL,NULL,&source,0U,ZCL_DATATYPE_UNSIGNED_32BIT,battery,4U,NULL);
+    assert(Drain()==1U);PublishBattery(2U);assert(lastFrame.payload[10]==4U);
+    memset(battery,0xFF,4U);
+    APP_ZIGBEE_BatteryReport(NULL,NULL,&source,0U,ZCL_DATATYPE_UNSIGNED_32BIT,battery,4U,NULL);
+    assert(Drain()==1U);PublishBattery(2U);assert(lastFrame.payload[10]==4U);
+    APP_ZIGBEE_BatteryReport(NULL,NULL,&source,0U,ZCL_DATATYPE_UNSIGNED_32BIT,battery,3U,NULL);
+    APP_ZIGBEE_BatteryReport(NULL,NULL,&source,0xFFFEU,ZCL_DATATYPE_UNSIGNED_32BIT,battery,4U,NULL);
+    APP_ZIGBEE_BatteryReport(NULL,NULL,&source,0U,ZCL_DATATYPE_SIGNED_16BIT,battery,4U,NULL);
+    assert(Drain()==0U);
+    assert(AppIpc_SaveSlaveBattery(UINT64_C(0x00124B000ABCDEF0),9000U,86U,true));
+    assert(AppIpc_InvalidateSlaveMeasurements(UINT64_C(0x00124B000ABCDEF0)));
+    PublishBattery(1U);assert(lastFrame.payload[10]==0U&&lastFrame.payload[13]==255U);
+    assert(Read32(lastFrame.payload+18)==UINT32_MAX);
     fclose(capture);capture=NULL;
     Integration_FreeObjects();
     puts("MASTER_TEST_PASS: production report callback + production dispatch + real IPC + UART frames; IEEE separation, malformed data, unknown source/value and stale handling passed (fake SDK/RTOS).");

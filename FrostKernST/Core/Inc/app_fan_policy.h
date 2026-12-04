@@ -7,7 +7,7 @@
 #define APP_FAN_BENCH_LEASE_MS 5000U
 #define APP_FAN_PWM_HZ 1000U
 
-#define APP_FAN_DEFAULT_TARGET_IEEE UINT64_C(0x0080E1FFFE32FC18)
+#define APP_FAN_DEFAULT_TARGET_IEEE UINT64_C(0x0080E1FFFE32FD70)
 typedef struct {
     bool enabled;
     uint64_t target_ieee;

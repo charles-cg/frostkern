@@ -71,7 +71,7 @@ int main(void)
     AppZbPersistence_NetworkReady();
 #if APP_IS_MASTER
     AppStatus status;assert(AppIpc_ReadSlaveStatus(1,&status));
-    assert(status.device.ieee_address[7]==0x18 && status.updated_at_ms==0);
+    assert(status.device.ieee_address[6]==0xFD && status.device.ieee_address[7]==0x70 && status.updated_at_ms==0);
     assert((status.latest_sample.valid & APP_SAMPLE_VALID_TEMP)==0);
 #endif
     count=programs;stackData[0]^=1;notify(&zb,NULL);Integration_TimeMs+=5000;

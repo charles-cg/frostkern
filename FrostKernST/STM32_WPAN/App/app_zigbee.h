@@ -64,6 +64,7 @@ typedef struct ZigbeeAppInfoT
   /* USER CODE BEGIN ZigbeeAppInfo_t */
   struct ZbZclClusterT *temperatureCluster;
   struct ZbZclClusterT *flowCluster;
+  struct ZbZclClusterT *batteryCluster;
   /* USER CODE END ZigbeeAppInfo_t */
 
   struct ZbZclClusterT  * pstZbCluster[CLUSTER_NB_MAX];
@@ -115,6 +116,10 @@ extern void       APP_ZIGBEE_SerialCommandInstallCode     ( uint8_t * pRxBuffer,
 
 /* USER CODE BEGIN EFP */
 bool APP_ZIGBEE_UpdateTemperature(void);
+void APP_ZIGBEE_ConfigBatteryEndpoint(void);
+bool APP_ZIGBEE_UpdateBattery(void);
+void APP_ZIGBEE_ConfigureBatteryReports(uint8_t nodeId, uint16_t shortAddress);
+void APP_ZIGBEE_ProcessBatteryReportRetries(void);
 void APP_ZIGBEE_ConfigFlowEndpoint(void);
 bool APP_ZIGBEE_UpdateFlow(void);
 void APP_ZIGBEE_ConfigureFlowReports(uint8_t nodeId, uint16_t shortAddress);

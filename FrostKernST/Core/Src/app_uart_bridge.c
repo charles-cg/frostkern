@@ -252,6 +252,28 @@ static void PublishFlow(uint8_t nodeId)
     (void)SendFrame(APP_UART_TELEMETRY_FLOW, txSequence++, payload, sizeof(payload));
 }
 
+static void PublishBattery(uint8_t nodeId)
+{
+    AppStatus status;
+    const uint8_t empty[8] = {0};
+    if (!AppIpc_ReadSlaveStatus(nodeId, &status) ||
+        memcmp(status.device.ieee_address, empty, sizeof(empty)) == 0) { return; }
+    uint8_t payload[22] = {APP_UART_PROTOCOL_VERSION, nodeId};
+    memcpy(payload + 2, status.device.ieee_address, 8U);
+    bool seen = (status.reports_seen & APP_SAMPLE_VALID_BATTERY) != 0U;
+    uint32_t age = seen ? NowMs() - status.battery_report_at_ms : UINT32_MAX;
+    bool stale = seen && age > TEMP_STALE_MS;
+    bool valid = seen && !stale &&
+        (status.latest_sample.valid & APP_SAMPLE_VALID_BATTERY) != 0U;
+    payload[10] = (uint8_t)((valid ? APP_UART_TEMP_VALID : 0U) |
+        (stale ? APP_UART_TEMP_STALE : 0U) | (seen ? APP_UART_TEMP_REPORT_SEEN : 0U));
+    Put16(payload + 11, valid ? status.latest_sample.battery_mv : 0U);
+    payload[13] = valid ? status.latest_sample.battery_percent : APP_BATTERY_PERCENT_UNKNOWN;
+    Put32(payload + 14, status.battery_report_at_ms);
+    Put32(payload + 18, age);
+    (void)SendFrame(APP_UART_TELEMETRY_BATTERY, txSequence++, payload, sizeof(payload));
+}
+
 static void PublishMaster(void)
 {
     AppMasterSnapshot s;
@@ -336,6 +358,7 @@ static void BridgeTask(void *argument)
             for (uint8_t id = 1U; id <= APP_SLAVE_COUNT; ++id) {
                 PublishSlave(id);
                 PublishFlow(id);
+                PublishBattery(id);
             }
         }
     }

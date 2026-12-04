@@ -123,6 +123,10 @@ void AppZbPersistence_NetworkReady(void)
     if(latest.valid) {
         for(unsigned i=0;i<2;++i) {
             uint64_t ieee=Ieee(latest.peers+i*8U);
+            /* Sustituir la placa retirada conservando el otro Slave. */
+            if (ieee == UINT64_C(0x0080E1FFFE32FC18)) {
+                ieee = UINT64_C(0x0080E1FFFE32FD70);
+            }
             if(ieee!=0U && ieee!=UINT64_MAX && AppIpc_RegisterSlave(ieee)==APP_NODE_UNASSIGNED)
                 LOG_ERROR_APP("[ZB-PERSIST] could not restore Slave registry");
         }

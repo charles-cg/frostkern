@@ -521,6 +521,35 @@ bool AppIpc_SaveSlaveFlow(uint64_t ieee, uint32_t flow_ml_min, bool valid)
 #endif
 }
 
+bool AppIpc_SaveSlaveBattery(uint64_t ieee, uint16_t mv, uint8_t percent, bool valid)
+{
+#if APP_IS_MASTER
+    uint8_t id = AppIpc_RegisterSlave(ieee);
+    if (id == APP_NODE_UNASSIGNED ||
+        xSemaphoreTake(gStatusMutex, pdMS_TO_TICKS(20U)) != pdTRUE) { return false; }
+    AppStatus *entry = &gSlaveStatus[id - 1U];
+    if (valid && mv != UINT16_MAX &&
+        (percent <= 100U || percent == APP_BATTERY_PERCENT_UNKNOWN)) {
+        entry->latest_sample.battery_mv = mv;
+        entry->latest_sample.battery_percent = percent;
+        entry->latest_sample.valid |= APP_SAMPLE_VALID_BATTERY;
+    } else {
+        entry->latest_sample.battery_mv = 0U;
+        entry->latest_sample.battery_percent = APP_BATTERY_PERCENT_UNKNOWN;
+        entry->latest_sample.valid &= ~APP_SAMPLE_VALID_BATTERY;
+    }
+    uint32_t now = (uint32_t)xTaskGetTickCount() * (uint32_t)portTICK_PERIOD_MS;
+    entry->updated_at_ms = now;
+    entry->battery_report_at_ms = now;
+    entry->reports_seen |= APP_SAMPLE_VALID_BATTERY;
+    xSemaphoreGive(gStatusMutex);
+    return true;
+#else
+    (void)ieee; (void)mv; (void)percent; (void)valid;
+    return false;
+#endif
+}
+
 #if APP_IS_MASTER
 bool AppIpc_InvalidateSlaveMeasurements(uint64_t ieee)
 {
@@ -530,10 +559,13 @@ bool AppIpc_InvalidateSlaveMeasurements(uint64_t ieee)
         return false;
     }
     AppStatus *status = &gSlaveStatus[id - 1U];
-    status->latest_sample.valid &= ~(APP_SAMPLE_VALID_TEMP | APP_SAMPLE_VALID_FLOW);
-    status->reports_seen &= ~(APP_SAMPLE_VALID_TEMP | APP_SAMPLE_VALID_FLOW);
+    status->latest_sample.valid &= ~(APP_SAMPLE_VALID_TEMP | APP_SAMPLE_VALID_FLOW | APP_SAMPLE_VALID_BATTERY);
+    status->reports_seen &= ~(APP_SAMPLE_VALID_TEMP | APP_SAMPLE_VALID_FLOW | APP_SAMPLE_VALID_BATTERY);
     status->temperature_report_at_ms = 0U;
     status->flow_report_at_ms = 0U;
+    status->battery_report_at_ms = 0U;
+    status->latest_sample.battery_mv = 0U;
+    status->latest_sample.battery_percent = APP_BATTERY_PERCENT_UNKNOWN;
     status->updated_at_ms = 0U;
     xSemaphoreGive(gStatusMutex);
     return true;

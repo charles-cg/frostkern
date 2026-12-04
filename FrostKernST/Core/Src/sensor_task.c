@@ -9,6 +9,7 @@
 #include "task.h"
 #include "log_module.h"
 #include "app_ipc.h"
+#include "app_battery.h"
 
 #define NTC_R_FIXED_OHM  22000U       /* 0: mostrar solo el ADC crudo. */
 #define NTC_R25_OHM      50000.0f
@@ -33,24 +34,28 @@ static uint16_t ReadFlowCounter(void)
     return (uint16_t)second;
 }
 
-static HAL_StatusTypeDef ReadNtcRaw(uint32_t *raw)
+static HAL_StatusTypeDef ReadSensorRaw(uint32_t *ntc, uint32_t *battery,
+                                      bool *ntcValid, bool *batteryValid)
 {
+    *ntcValid = false;
+    *batteryValid = false;
     HAL_StatusTypeDef status = HAL_ADC_Start(&hadc4);
-    if (status != HAL_OK) {
-        return status;
-    }
-
+    if (status != HAL_OK) { return status; }
     status = HAL_ADC_PollForConversion(&hadc4, 10U);
     if (status == HAL_OK) {
-        *raw = HAL_ADC_GetValue(&hadc4);       /* PA5: NTC */
+        *ntc = HAL_ADC_GetValue(&hadc4);      /* Rank 1: PA5 / NTC */
+        *ntcValid = true;
         status = HAL_ADC_PollForConversion(&hadc4, 10U);
         if (status == HAL_OK) {
-            (void)HAL_ADC_GetValue(&hadc4);    /* PA6: batería */
+            *battery = HAL_ADC_GetValue(&hadc4); /* Rank 2: PA6 / battery */
+            *batteryValid = true;
         }
     }
-
-    HAL_StatusTypeDef stopStatus = HAL_ADC_Stop(&hadc4);
-    return (status == HAL_OK) ? stopStatus : status;
+    HAL_StatusTypeDef stopped = HAL_ADC_Stop(&hadc4);
+    if (stopped != HAL_OK) {
+        *ntcValid = false; *batteryValid = false;
+    }
+    return status == HAL_OK ? stopped : status;
 }
 
 static void SensorTask(void *argument)
@@ -84,6 +89,9 @@ static void SensorTask(void *argument)
     TickType_t previousTick = xTaskGetTickCount();
     uint32_t sequence = 0U;
     uint32_t completedRefresh = 0U;
+    /* Each Slave owns its own RAM state. Invalid readings do not reset it. */
+    float filteredTemperature = 0.0f;
+    bool temperatureFilterInitialized = false;
 
     for (;;) {
 
@@ -129,14 +137,32 @@ static void SensorTask(void *argument)
             }
         }
 
-        uint32_t raw = 0U;
+        uint32_t raw = 0U, batteryRaw = 0U;
+        bool ntcValid = false, batteryValid = false;
 
         HAL_GPIO_WritePin(NTC_BIAS_GPIO_Port, NTC_BIAS_Pin, GPIO_PIN_SET);
         vTaskDelay(pdMS_TO_TICKS(20U));
-        HAL_StatusTypeDef status = ReadNtcRaw(&raw);
+        HAL_StatusTypeDef status = ReadSensorRaw(&raw, &batteryRaw,
+                                                       &ntcValid, &batteryValid);
         HAL_GPIO_WritePin(NTC_BIAS_GPIO_Port, NTC_BIAS_Pin, GPIO_PIN_RESET);
 
-        if (status != HAL_OK) {
+        if (batteryValid && AppBattery_FromRaw(batteryRaw, &sample.battery_mv)) {
+            sample.battery_percent = AppBattery_Percent(sample.battery_mv);
+            sample.valid |= APP_SAMPLE_VALID_BATTERY;
+            if (sample.battery_percent <= 100U) {
+                LOG_INFO_APP("BATTERY: raw=%lu, V=%u mV, remaining_est=%u percent",
+                    (unsigned long)batteryRaw, (unsigned int)sample.battery_mv,
+                    (unsigned int)sample.battery_percent);
+            } else {
+                LOG_INFO_APP("BATTERY: raw=%lu, V=%u mV, remaining_est=unknown (configure series cells)",
+                    (unsigned long)batteryRaw, (unsigned int)sample.battery_mv);
+            }
+        } else {
+            LOG_WARNING_APP("BATTERY: lectura no disponible, raw=%lu ADC_status=%d",
+                (unsigned long)batteryRaw, (int)status);
+        }
+
+        if (!ntcValid) {
             LOG_ERROR_APP("NTC: error de lectura ADC4 (%d)", (int)status);
         } else if (raw == 0U || raw >= ADC_MAX_RAW) {
             LOG_WARNING_APP("NTC: ADC en un extremo, raw=%lu", (unsigned long)raw);
@@ -149,10 +175,22 @@ static void SensorTask(void *argument)
                                   logf(resistance / NTC_R25_OHM) / NTC_BETA_K;
             long centiC = lroundf((1.0f / inverseKelvin - 273.15f) * 100.0f);
             if (centiC >= INT16_MIN && centiC <= INT16_MAX) {
-                sample.temperature_centi_c = (int16_t)centiC;
+                if (!temperatureFilterInitialized) {
+                    filteredTemperature = (float)centiC;
+                    temperatureFilterInitialized = true;
+                } else {
+                    filteredTemperature += 0.25f * ((float)centiC - filteredTemperature);
+                }
+                sample.temperature_centi_c = (int16_t)lroundf(filteredTemperature);
                 sample.valid |= APP_SAMPLE_VALID_TEMP;
+                /* Both series share this acquisition timestamp and line.
+                 * Avoid printf float support in the embedded C library. */
+                LOG_INFO_APP("NTC_DSP: t_ms=%lu raw=%lu measured_cC=%ld filtered_cC=%d",
+                    (unsigned long)HAL_GetTick(), (unsigned long)raw, centiC,
+                    (int)sample.temperature_centi_c);
+            } else {
+                LOG_WARNING_APP("NTC: temperatura fuera de rango, T=%ld cC", centiC);
             }
-            LOG_INFO_APP("NTC: raw=%lu, T=%ld cC", (unsigned long)raw, centiC);
         }
 
         sample.timestamp_ms = HAL_GetTick();

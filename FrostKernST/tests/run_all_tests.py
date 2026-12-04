@@ -8,7 +8,7 @@ def run(args):
                    env={**os.environ,'ASAN_OPTIONS':'detect_leaks=0'})
 def main():
     for runner in ['run_master_control_tests.py','run_reconnect_fresh_sample_tests.py','run_flow_rejoin_tests.py','run_persistence_tests.py',
-                   'run_zb_recovery_tests.py','run_zigbee_diagnostics_tests.py']:
+                   'run_zb_recovery_tests.py','run_zigbee_diagnostics_tests.py','run_battery_iir_tests.py']:
         run([sys.executable,ROOT/'tests'/runner])
     flags=['gcc','-std=c11','-Wall','-Wextra','-Werror','-pedantic',
            '-fsanitize=address,undefined','-fno-omit-frame-pointer']
@@ -20,5 +20,5 @@ def main():
             ('bridge',['tests/test_uart_bridge.c','Core/Src/app_uart_protocol.c'],
              ['-DROLE_MASTER=1','-Itests/fakes'])]:
             run(flags+extra+['-ICore/Inc']+sources+['-o',p/label]);run([p/label])
-    print('PASS all host regressions. Run ESP32/tests/run.sh separately; board tests still required.')
+    print('PASS all host regressions; actual ESP32 sketch decoder included when the sibling ESP32 directory is present. Board builds/tests still required.')
 if __name__=='__main__':main()

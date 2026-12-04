@@ -33,6 +33,7 @@
 #define APP_ZB_COMMAND_TEMP_RECEIVED 3U
 #define APP_ZB_COMMAND_FLOW_RECEIVED 4U
 #define APP_ZB_COMMAND_SAMPLE_READY 5U
+#define APP_ZB_COMMAND_BATTERY_RECEIVED 6U
 
 /* Comando de BridgeTask hacia ZbAppTask */
 typedef struct
@@ -47,6 +48,9 @@ typedef struct
     bool temperature_valid;
     uint32_t flow_ml_min;
     bool flow_valid;
+    uint16_t battery_mv;
+    uint8_t battery_percent;
+    bool battery_valid;
 } AppZbCommand;
 
 /* Objetos presentes en ambos roles */
@@ -90,6 +94,7 @@ bool AppIpc_NetworkStarted(void);
 void AppIpc_MarkNetworkStarted(void);
 void AppIpc_MarkNetworkStopped(void);
 bool AppIpc_SaveSlaveFlow(uint64_t ieee, uint32_t flow_ml_min, bool valid);
+bool AppIpc_SaveSlaveBattery(uint64_t ieee, uint16_t mv, uint8_t percent, bool valid);
 
 bool AppIpc_RequestPermitJoin(uint8_t seconds, uint8_t seq);
 

@@ -81,6 +81,8 @@ static void (*configCallback)(struct ZbZclCommandRspT *,void *);
 static void *configArgument;
 static unsigned int configRequests;
 static unsigned int tempConfigRequests;
+static void APP_ZIGBEE_ConfigureBatteryReports(uint8_t id,uint16_t address)
+{assert(id==1U&&address==0x1234U);}
 static uint16_t ZbNwkAddrLookupNwk(void *zb,uint64_t ieee)
 {assert(zb==&stack);return ieee==UINT64_C(0x00124B000ABCDEF0)?0x1234U:0xFFFFU;}
 static void APP_ZIGBEE_ConfigureTemperatureReports(uint8_t id,uint16_t address)

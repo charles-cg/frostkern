@@ -14,14 +14,15 @@ DS18B20_Status DS18B20_ReadTemperature(int16_t *t){(void)t;return DS18B20_NO_PRE
 void Error_Handler(void){assert(0);}
 void vTaskDelete(TaskHandle_t task){(void)task;assert(0);}
 int main(void){
+ assert(APP_FAN_DEFAULT_TARGET_IEEE==UINT64_C(0x0080E1FFFE32FD70));
  AppIpc_Init();AppMaster_Start();AppMaster_Start();Step(0U);assert(!acOut&&!radOut);
- uint8_t p[16]={1,0,0x80,0xE1,0xFF,0xFE,0x32,0xFC,0x18};
+ uint8_t p[16]={1,0,0x80,0xE1,0xFF,0xFE,0x32,0xFD,0x70};
  /* 25 C OFF,30 C ON,40 C full,40% minimum are TEST data, not calibration. */
  p[9]=0xC4;p[10]=9;p[11]=0xB8;p[12]=11;p[13]=0xA0;p[14]=15;p[15]=40;
  assert(AppMaster_QueueCommand(APP_UART_SET_AUTO_FAN,p,15)==APP_UART_ERR_LENGTH);
  p[15]=0;assert(AppMaster_QueueCommand(APP_UART_SET_AUTO_FAN,p,16)==APP_UART_ERR_VALUE);p[15]=40;
  assert(AppMaster_QueueCommand(APP_UART_SET_AUTO_FAN,p,16)==0);Step(0U);assert(radOut==100U);
- /* Deliberately register Target2 FIRST. Control must still use FC18. */
+ /* Deliberately register Target2 FIRST. Control must still use FD70. */
  uint64_t t2=UINT64_C(0x0080E1FFFE32FC28),t1=APP_FAN_DEFAULT_TARGET_IEEE;
  assert(AppIpc_RegisterSlave(t2)==1U);assert(AppIpc_RegisterSlave(t1)==2U);
  AppIpc_MarkNetworkStarted();Integration_TimeMs=100U;

@@ -35,12 +35,23 @@ def run(command):
 def main():
     with tempfile.TemporaryDirectory(prefix='frostkern-test-') as directory:
         temp=Path(directory)
+        battery=(ROOT/'STM32_WPAN/App/app_zigbee_battery.c').read_text()
+        (temp/'zigbee_battery_callback.inc').write_text(function(battery,'APP_ZIGBEE_BatteryReport'))
         endpoint=(ROOT/'STM32_WPAN/App/app_zigbee_endpoint.c').read_text()
         (temp/'zigbee_temperature_update.inc').write_text(function(endpoint,'APP_ZIGBEE_UpdateTemperature'))
         flow=(ROOT/'STM32_WPAN/App/app_zigbee_flow.c').read_text()
         (temp/'zigbee_flow_callback.inc').write_text(function(flow,'APP_ZIGBEE_FlowReport'))
         (temp/'zigbee_report_callback.inc').write_text(function(endpoint,'APP_ZIGBEE_TemperatureReport'))
         task=(ROOT/'STM32_WPAN/App/app_zigbee.c').read_text()
+        start=task.index('{',task.index('command.type == APP_ZB_COMMAND_BATTERY_RECEIVED'))
+        depth=0
+        for end in range(start,len(task)):
+            if task[end]=='{':depth+=1
+            elif task[end]=='}':
+                depth-=1
+                if depth==0:break
+        (temp/'zigbee_battery_dispatch.inc').write_text(
+            'static void Integration_DispatchBattery(AppZbCommand command)\n'+task[start:end+1]+'\n')
         marker='command.type == APP_ZB_COMMAND_TEMP_RECEIVED'
         start=task.index('{',task.index(marker));depth=0
         for end in range(start,len(task)):
@@ -99,6 +110,21 @@ def main():
         assert any(d['flow_valid'] and d['flow_ml_min']==0 for d in flow)
         assert any(not d['flow_valid'] and d['stale'] for d in flow)
         assert any(d['ieee']=='00124B000ABCDEF1' and d['flow_valid'] for d in flow)
+        battery_frames=[probe.describe(f) for f in frames if f[0]==0x15]
+        assert any(d['battery_valid'] and d['battery_mv']==7500 and d['battery_percent']==50 for d in battery_frames)
+        assert any(d['battery_valid'] and d['battery_percent']==0 for d in battery_frames)
+        assert any(not d['battery_valid'] and d['stale'] for d in battery_frames)
+        assert any(not d['battery_valid'] and not d['report_seen'] for d in battery_frames)
+        assert any(d['ieee']=='00124B000ABCDEF1' and d['battery_valid'] for d in battery_frames)
+        esp=ROOT.parent/'ESP32'
+        if (esp/'tests/test_receiver.cpp').exists():
+            run(['gcc','-std=c11','-Wall','-Wextra','-Werror',
+                 '-I'+str(esp/'FrostKern_UART_Receiver'),'-c',
+                 esp/'FrostKern_UART_Receiver/app_uart_protocol.c','-o',temp/'esp_codec.o'])
+            run(['g++','-std=c++17','-Wall','-Wextra','-Werror','-pedantic',
+                 '-I'+str(esp/'tests/fakes'),'-I'+str(esp/'FrostKern_UART_Receiver'),
+                 esp/'tests/test_receiver.cpp',temp/'esp_codec.o','-o',temp/'esp_receiver'])
+            run([temp/'esp_receiver',capture])
         print('PIPELINE_PC_PASS: original ADC sample -> real shared snapshot -> ZCL attribute; report callback -> real Master IPC -> actual UART encoder -> independent Python decoder.')
         print('This result uses fake HAL/SDK/RTOS. Live RF reports remain a separate board test.')
 

@@ -3,11 +3,11 @@
 
 #include <stdint.h>
 
-/* Contrato de datos interno, version 1. Sin dependencias de HAL o FreeRTOS.
+/* Contrato de datos interno, version 3. Sin dependencias de HAL o FreeRTOS.
  * NO transmitir structs crudos por UART/Zigbee: padding, enums y orden de
  * bytes no constituyen un protocolo. Serializar cada campo explicitamente.
  */
-#define APP_DATA_CONTRACT_VERSION 2U
+#define APP_DATA_CONTRACT_VERSION 3U
 #define APP_SLAVE_COUNT           2U
 #define APP_NODE_MASTER           0U
 #define APP_NODE_SLAVE_1          1U
@@ -108,6 +108,7 @@ typedef struct {
     /* Master: cada variable tiene su propia frescura. No se persisten muestras. */
     uint32_t temperature_report_at_ms;
     uint32_t flow_report_at_ms;
+    uint32_t battery_report_at_ms;
     AppSampleValidFlags reports_seen; /* Incluye reportes recibidos no validos. */
 } AppStatus;
 
