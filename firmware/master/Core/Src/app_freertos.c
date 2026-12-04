@@ -25,6 +25,8 @@
 #include "app_common.h"
 #include "fk_config.h"
 #include "fk_rtos.h"
+#include "fk_bridge.h"
+#include "fk_master.h"
 #include "fk_types.h"
 #include "main.h"
 #include "portmacrocommon.h"
@@ -66,7 +68,6 @@ const osThreadAttr_t defaultTask_attributes = {
 /* Private function prototypes -----------------------------------------------*/
 /* USER CODE BEGIN FunctionPrototypes */
 static void SupervisorTask(void *argument);
-static void BridgeTask(void *argument);
 /* USER CODE END FunctionPrototypes */
 
 /* USER CODE BEGIN 4 */
@@ -127,11 +128,8 @@ void MX_FREERTOS_Init(void) {
     Error_Handler();
   }
 
-  if (xTaskCreate(BridgeTask, "BridgeTask",
-                  FK_BRIDGE_TASK_STACK_BYTES / sizeof(StackType_t), NULL,
-                  FK_BRIDGE_TASK_PRIO, &bridgeHandle) != pdPASS) {
-    Error_Handler();
-  }
+  fk_master_start();
+  bridgeHandle = fk_bridge_start();
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -153,9 +151,9 @@ void MX_FREERTOS_Init(void) {
 void StartDefaultTask(void *argument)
 {
   /* USER CODE BEGIN defaultTask */
-  /* Infinite loop */
+  /* Unused. Blocks for good: osDelay(1) here would wake the CPU every tick. */
   for (;;) {
-    osDelay(1);
+    vTaskSuspend(NULL);
   }
   /* USER CODE END defaultTask */
 }
@@ -165,13 +163,13 @@ void StartDefaultTask(void *argument)
 static void SupervisorTask(void *argument) {
   (void)argument;
 
-  TickType_t lastLog = xTaskGetTickCount();
+  /* No LED heartbeat: it cost power for nothing. LD1 is active-low, so SET
+     keeps it off; a solid LED now means Error_Handler (fault or overflow). */
+  HAL_GPIO_WritePin(LD1_GPIO_Port, LD1_Pin, GPIO_PIN_SET);
 
   for (;;) {
-    HAL_GPIO_TogglePin(LD1_GPIO_Port, LD1_Pin);
-    vTaskDelay(pdMS_TO_TICKS(FK_LED_BLINK_MS));
-    TickType_t now = xTaskGetTickCount();
-    if (now - lastLog >= pdMS_TO_TICKS(FK_DIAG_PERIOD_MS)) {
+    vTaskDelay(pdMS_TO_TICKS(FK_DIAG_PERIOD_MS));
+    {
       UBaseType_t supFreeWords    = uxTaskGetStackHighWaterMark(NULL);
       UBaseType_t bridgeFreeWords = uxTaskGetStackHighWaterMark(bridgeHandle);
       size_t      heapMinFree     = xPortGetMinimumEverFreeHeapSize();
@@ -180,22 +178,9 @@ static void SupervisorTask(void *argument) {
                    (unsigned)(supFreeWords * sizeof(StackType_t)),
                    (unsigned)(bridgeFreeWords * sizeof(StackType_t)),
                    (unsigned)heapMinFree);
-
-      lastLog = now;
     }
   }
 }
 
-static void BridgeTask(void *argument) {
-  (void)argument;
-  for (;;) {
-    EventBits_t bits = xEventGroupWaitBits(evSystem, FK_EV_PERMIT_JOIN, pdTRUE,
-                                           pdFALSE, portMAX_DELAY);
-
-    if ((bits & FK_EV_PERMIT_JOIN) != 0U) {
-      LOG_INFO_APP("Bridge: permit join requested");
-    }
-  }
-}
 /* USER CODE END Application */
 

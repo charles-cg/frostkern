@@ -138,6 +138,24 @@ Hardware facts:
 
 ## 9. Master ↔ ESP32 UART frames (frozen 2026-11-24)
 
+**Changed 2026-12-01:** the firmware now speaks FrostKernST's frames (Ximena's), so the ESP32 station and the app work unchanged. Same framing as §9.1 except IEEE addresses are big-endian. Code: `common/Inc/app_uart_protocol.h`, `master/Core/Src/fk_bridge.c`. §9.2–9.3 below are the old design, kept for reference.
+
+| TYPE | Name | Dir | LEN |
+|---|---|---|---|
+| `0x01` | `HEARTBEAT` | WBA → ESP | 22 |
+| `0x02` / `0x03` | `PING` / `PONG` | ESP → WBA / back | 0 / 6 |
+| `0x10` | `TELEMETRY_TEMP` (per slave) | WBA → ESP | 21 |
+| `0x11` | `DEVICE_JOINED` | WBA → ESP | 10 |
+| `0x12` | `TELEMETRY_FLOW` (per slave, mL/min) | WBA → ESP | 23 |
+| `0x13` | `MASTER_AIR` (A/C DS18B20) | WBA → ESP | 12 |
+| `0x14` | `FAN_STATUS` | WBA → ESP | 33 |
+| `0x15` | `BATTERY` (new): version, nodeId (0 = Master), IEEE, flags, mV | WBA → ESP | 13 |
+| `0x20` | `PERMIT_JOIN` | ESP → WBA | 1 |
+| `0x22` / `0x23` / `0x24` | `SET_AC_FAN` / `SET_AUTO_FAN` / `FAN_BENCH` | ESP → WBA | 2 / 16 / 2 |
+| `0x7E` / `0x7F` | `ACK` / `NACK` {reqType, code} | WBA → ESP | 2 |
+
+Slave → Master over Zigbee: one APS frame per report, endpoint 20, HA profile, cluster `0xFC00`, 20-byte payload in `common/Inc/fk_link.h` (temperature, flow, battery, faults, mode). Not ZCL attribute reporting: the Master needs no binding or report configuration, and the sleepy slave sends only when something changed or every 30 s.
+
 USART2 (PA12 TX / PA11 RX), 115200 8N1.
 
 ### 9.1 Frame

@@ -25,6 +25,7 @@
 #include "app_common.h"
 #include "fk_config.h"
 #include "fk_rtos.h"
+#include "fk_sensor.h"
 #include "fk_types.h"
 #include "log_module.h"
 #include "main.h"
@@ -130,6 +131,8 @@ void MX_FREERTOS_Init(void) {
                   FK_LINK_TASK_PRIO, &linkTaskHandle) != pdPASS) {
     Error_Handler();
   }
+
+  fk_sensor_start();
   /* USER CODE END RTOS_THREADS */
 
   /* USER CODE BEGIN RTOS_EVENTS */
@@ -149,9 +152,10 @@ void MX_FREERTOS_Init(void) {
 /* USER CODE END Header_StartDefaultTask */
 void StartDefaultTask(void *argument) {
   /* USER CODE BEGIN defaultTask */
-  /* Infinite loop */
+  /* Unused. Blocks for good: osDelay(1) here would wake the CPU every tick
+     and keep it out of Stop 1. */
   for (;;) {
-    osDelay(1);
+    vTaskSuspend(NULL);
   }
   /* USER CODE END defaultTask */
 }
@@ -161,13 +165,14 @@ void StartDefaultTask(void *argument) {
 static void SupervisorTask(void *argument) {
   (void)argument;
 
-  TickType_t lastLog = xTaskGetTickCount();
+  /* No LED heartbeat: on battery every wake-up counts. LD1 is active-low,
+     so SET keeps it off; a solid LED now means Error_Handler (fault or
+     overflow). The task wakes only for the diagnostics log. */
+  HAL_GPIO_WritePin(LD1_GPIO_Port, LD1_Pin, GPIO_PIN_SET);
 
   for (;;) {
-    HAL_GPIO_TogglePin(LD1_GPIO_Port, LD1_Pin);
-    vTaskDelay(pdMS_TO_TICKS(FK_LED_BLINK_MS));
-    TickType_t now = xTaskGetTickCount();
-    if (now - lastLog >= pdMS_TO_TICKS(FK_DIAG_PERIOD_MS)) {
+    vTaskDelay(pdMS_TO_TICKS(FK_DIAG_PERIOD_MS));
+    {
       UBaseType_t supFreeWords  = uxTaskGetStackHighWaterMark(NULL);
       UBaseType_t linkFreeWords = uxTaskGetStackHighWaterMark(linkTaskHandle);
       size_t      heapMinFree   = xPortGetMinimumEverFreeHeapSize();
@@ -176,7 +181,6 @@ static void SupervisorTask(void *argument) {
                    (unsigned)(supFreeWords * sizeof(StackType_t)),
                    (unsigned)(linkFreeWords * sizeof(StackType_t)),
                    (unsigned)heapMinFree);
-      lastLog = now;
     }
   }
 }
@@ -243,6 +247,7 @@ static bool fkTryRejoinOnce(void) {
     return false;
   }
 
+  fk_zb_set_link_up(true);
   LOG_INFO_APP("Link: rejoined, short address 0x%04X",
                ZbShortAddress(stZigbeeAppInfo.pstZigbee));
   return true;

@@ -45,17 +45,33 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
+    Core/Src/fk_master.c
+    Core/Src/fk_bridge.c
+    Core/Src/fk_fan_pwm.c
+    Core/Src/ds18b20.c
+    Core/Src/ds18b20_decode.c
+    ${CMAKE_SOURCE_DIR}/../common/Src/app_uart_protocol.c
+    ${CMAKE_SOURCE_DIR}/../common/Src/app_fan_policy.c
+    ${CMAKE_SOURCE_DIR}/../common/Src/fk_link.c
+    ${CMAKE_SOURCE_DIR}/../common/Src/fk_sensor_math.c
+    ${CMAKE_SOURCE_DIR}/../common/Board/fk_adc.c
+    # ADC4 is not enabled in the .ioc yet; see the define below.
+    Drivers/STM32WBAxx_HAL_Driver/Src/stm32wbaxx_hal_adc.c
+    Drivers/STM32WBAxx_HAL_Driver/Src/stm32wbaxx_hal_adc_ex.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
     ${CMAKE_SOURCE_DIR}/../common/Inc
+    ${CMAKE_SOURCE_DIR}/../common/Board
 )
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined symbols
+    # Drop this once ADC4 is enabled in CubeMX.
+    HAL_ADC_MODULE_ENABLED
 )
 
 # Remove wrong libob.a library dependency when using cpp files

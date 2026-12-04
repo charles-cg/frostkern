@@ -45,17 +45,29 @@ target_link_directories(${CMAKE_PROJECT_NAME} PRIVATE
 # Add sources to executable
 target_sources(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user sources here
+    Core/Src/fk_sensor.c
+    ${CMAKE_SOURCE_DIR}/../common/Src/fk_link.c
+    ${CMAKE_SOURCE_DIR}/../common/Src/fk_sensor_math.c
+    ${CMAKE_SOURCE_DIR}/../common/Board/fk_adc.c
+    # ADC4 and LPTIM1 are not enabled in the .ioc yet; see the defines below.
+    Drivers/STM32WBAxx_HAL_Driver/Src/stm32wbaxx_hal_adc.c
+    Drivers/STM32WBAxx_HAL_Driver/Src/stm32wbaxx_hal_adc_ex.c
+    Drivers/STM32WBAxx_HAL_Driver/Src/stm32wbaxx_hal_lptim.c
 )
 
 # Add include paths
 target_include_directories(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined include paths
     ${CMAKE_SOURCE_DIR}/../common/Inc
+    ${CMAKE_SOURCE_DIR}/../common/Board
 )
 
 # Add project symbols (macros)
 target_compile_definitions(${CMAKE_PROJECT_NAME} PRIVATE
     # Add user defined symbols
+    # Drop these two once ADC4 and LPTIM1 are enabled in CubeMX.
+    HAL_ADC_MODULE_ENABLED
+    HAL_LPTIM_MODULE_ENABLED
 )
 
 # Remove wrong libob.a library dependency when using cpp files

@@ -46,6 +46,8 @@
 
 /* USER CODE BEGIN PI */
 #include "app_bsp.h"
+#include "fk_link.h"
+#include "fk_master.h"
 
 /* USER CODE END PI */
 
@@ -101,6 +103,7 @@ static struct ZbZclOnOffServerCallbacksT stOnOffServerCallbacks =
 };
 
 /* USER CODE BEGIN PFP */
+static enum zb_msg_filter_rc fkReportIndication( struct ZbApsdeDataIndT * pInd, void * arg );
 static void APP_ZIGBEE_OnOffClientStart       ( void );
 
 /* USER CODE END PFP */
@@ -149,6 +152,7 @@ void APP_ZIGBEE_ApplicationStart( void )
   LOG_INFO_APP( "%s ready to work !", APP_ZIGBEE_APPLICATION_NAME );
 
   APP_ZIGBEE_PermitJoin(180);
+  fk_master_set_network(true);
 
   uint16_t fkPanId = 0;
   enum ZbStatusCodeT fkPanStatus;
@@ -200,6 +204,18 @@ void APP_ZIGBEE_ConfigEndpoints(void)
   }
 
   /* USER CODE BEGIN APP_ZIGBEE_ConfigEndpoints2 */
+  /* Frostkern status endpoint: slave reports arrive here (fk_link.h). */
+  memset( &stRequest, 0, sizeof( stRequest ) );
+  memset( &stConfig, 0, sizeof( stConfig ) );
+  stRequest.profileId = FK_LINK_PROFILE;
+  stRequest.deviceId = ZCL_DEVICE_TEMPERATURE_SENSOR;
+  stRequest.endpoint = FK_LINK_ENDPOINT;
+  ZbZclAddEndpoint( stZigbeeAppInfo.pstZigbee, &stRequest, &stConfig );
+  assert( stConfig.status == ZB_STATUS_SUCCESS );
+  if ( ZbApsFilterEndpointAdd( stZigbeeAppInfo.pstZigbee, FK_LINK_ENDPOINT, FK_LINK_PROFILE, fkReportIndication, NULL ) == NULL )
+  {
+    LOG_ERROR_APP( "Error: Frostkern report filter not registered" );
+  }
   /* USER CODE END APP_ZIGBEE_ConfigEndpoints2 */
 }
 
@@ -391,6 +407,30 @@ static enum ZclStatusCodeT APP_ZIGBEE_OnOffServerToggleCallback( struct ZbZclClu
  */
 static void APP_ZIGBEE_OnOffClientStart(void)
 {
+}
+
+/* A slave report (fk_link.h). Runs in the Zigbee stack task: copy and return. */
+static enum zb_msg_filter_rc fkReportIndication( struct ZbApsdeDataIndT * pInd, void * arg )
+{
+  fk_link_report_t stReport;
+
+  (void)arg;
+  if ( pInd->clusterId != FK_LINK_CLUSTER )
+  {
+    return ZB_MSG_CONTINUE;
+  }
+  if ( fk_link_decode( pInd->asdu, pInd->asduLength, &stReport ) )
+  {
+    fk_master_on_report( &stReport );
+    LOG_INFO_APP( "[FK] 0x%04X T=%d cC flow=%u cL/min bat=%u mV faults=0x%02X rssi=%d",
+                  pInd->src.nwkAddr, (int)stReport.tempCentiC, (unsigned)stReport.flowCentiLpm,
+                  (unsigned)stReport.batteryMv, (unsigned)stReport.faults, (int)pInd->rssi );
+  }
+  else
+  {
+    LOG_WARNING_APP( "[FK] bad report from 0x%04X (%u bytes)", pInd->src.nwkAddr, pInd->asduLength );
+  }
+  return ZB_MSG_DISCARD;
 }
 
 /* USER CODE END FD_LOCAL_FUNCTIONS */

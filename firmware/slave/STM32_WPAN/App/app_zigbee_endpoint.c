@@ -49,6 +49,8 @@
 /* USER CODE BEGIN PI */
 #include "app_bsp.h"
 #include "fk_rtos.h"
+#include "fk_link.h"
+#include "fk_sensor.h"
 /* USER CODE END PI */
 
 /* Private defines -----------------------------------------------------------*/
@@ -90,6 +92,7 @@
 /* Private variables ---------------------------------------------------------*/
 /* USER CODE BEGIN PV */
 static struct ZbMsgFilterT* fkStackEventFilter = NULL;
+static volatile bool fkNetworkUp = false;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -145,6 +148,8 @@ void APP_ZIGBEE_ApplicationStart( void )
   LOG_INFO_APP( "Use Short Address : 0x%04X", ZbShortAddress( stZigbeeAppInfo.pstZigbee ) );
   LOG_INFO_APP( "%s ready to work !", APP_ZIGBEE_APPLICATION_NAME );
   
+  fkNetworkUp = true;
+
   if (fkStackEventFilter == NULL) {
     fkStackEventFilter = ZbMsgFilterRegister(stZigbeeAppInfo.pstZigbee, ZB_MSG_FILTER_STACK_EVENT, ZB_MSG_DEFAULT_PRIO, fkStackEventCallback, NULL);
     if (fkStackEventFilter == NULL) {
@@ -193,7 +198,14 @@ void APP_ZIGBEE_ConfigEndpoints(void)
   }
 
   /* USER CODE BEGIN APP_ZIGBEE_ConfigEndpoints2 */
-
+  /* Frostkern status endpoint: reports go from here to the Master (fk_link.h). */
+  memset( &stRequest, 0, sizeof( stRequest ) );
+  memset( &stConfig, 0, sizeof( stConfig ) );
+  stRequest.profileId = FK_LINK_PROFILE;
+  stRequest.deviceId = ZCL_DEVICE_TEMPERATURE_SENSOR;
+  stRequest.endpoint = FK_LINK_ENDPOINT;
+  ZbZclAddEndpoint( stZigbeeAppInfo.pstZigbee, &stRequest, &stConfig );
+  assert( stConfig.status == ZB_STATUS_SUCCESS );
   /* USER CODE END APP_ZIGBEE_ConfigEndpoints2 */
 }
 
@@ -314,11 +326,65 @@ static enum zb_msg_filter_rc fkStackEventCallback( struct ZigBeeT * zb, uint32_t
   if (lId == ZB_MSG_FILTER_STACK_EVENT) {
     fkStackEvent = (struct ZbMsgStackEventT*)pMessage;
     if (fkStackEvent->type == ZB_MSG_STACK_EVENT_PARENT_LINK_FAIL) {
+      fkNetworkUp = false; /* Back on when the rejoin restarts the application. */
       xEventGroupSetBits(fkEventHandle, FK_EV_PARENT_LOST);
     }
   }
   
   return ZB_MSG_CONTINUE;
+}
+
+static void fkReportConfirm( struct ZbApsdeDataConfT * pConf, void * arg )
+{
+  (void)arg;
+  if ( pConf->status != ZB_STATUS_SUCCESS )
+  {
+    LOG_WARNING_APP( "Report to Master failed (0x%02X)", pConf->status );
+  }
+}
+
+void fk_zb_set_link_up( bool up )
+{
+  fkNetworkUp = up;
+}
+
+/* Called from SensorTask, like ST's FreeRTOS examples call the ZCL client
+ * from their application task. */
+bool fk_zb_send_report( fk_link_report_t * report )
+{
+  static uint8_t payload[FK_LINK_SIZE]; /* The stack copies it, but keep it alive anyway. */
+  struct ZbApsdeDataReqT stReq;
+
+  if ( !fkNetworkUp || stZigbeeAppInfo.pstZigbee == NULL )
+  {
+    return false;
+  }
+  report->ieee = ZbExtendedAddress( stZigbeeAppInfo.pstZigbee );
+  if ( fk_link_encode( report, payload, sizeof( payload ) ) == 0u )
+  {
+    return false;
+  }
+
+  memset( &stReq, 0, sizeof( stReq ) );
+  stReq.dst.mode = ZB_APSDE_ADDRMODE_SHORT;
+  stReq.dst.nwkAddr = 0x0000u; /* Coordinator = Master */
+  stReq.dst.endpoint = FK_LINK_ENDPOINT;
+  stReq.profileId = FK_LINK_PROFILE;
+  stReq.clusterId = FK_LINK_CLUSTER;
+  stReq.srcEndpt = FK_LINK_ENDPOINT;
+  stReq.asdu = payload;
+  stReq.asduLength = FK_LINK_SIZE;
+  stReq.txOptions = ZB_APSDE_DATAREQ_TXOPTIONS_SECURITY | ZB_APSDE_DATAREQ_TXOPTIONS_NWKKEY |
+                    ZB_APSDE_DATAREQ_TXOPTIONS_ACK;
+  stReq.discoverRoute = true;
+
+  enum ZbStatusCodeT eStatus = ZbApsdeDataReqCallback( stZigbeeAppInfo.pstZigbee, &stReq, fkReportConfirm, NULL );
+  if ( eStatus != ZB_STATUS_SUCCESS )
+  {
+    LOG_WARNING_APP( "Report to Master not queued (0x%02X)", eStatus );
+    return false;
+  }
+  return true;
 }
 
 /* USER CODE END FD_LOCAL_FUNCTIONS */
