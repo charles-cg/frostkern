@@ -35,6 +35,24 @@ uint16_t fk_battery_mv(uint16_t raw);
  * 1.50 = 80, 1.40 = 55, 1.30 = 30, 1.20 = 15, 1.10 = 5, 1.00 V = 0 %. */
 uint8_t fk_battery_percent_4aa(uint16_t mv);
 
+/* Calibration offset (0.01 °C) for the slave with this IEEE address, from
+ * the FK_NTC_CAL_* table in fk_config.h; 0 for any other board. */
+int16_t fk_ntc_offset_centi(uint64_t ieee);
+
+/* First-order IIR (exponential moving average) for the NTC temperature,
+ * as in FrostKernST's sensor_task.c: y += alpha * (x - y), alpha = 0.25,
+ * seeded with the first valid reading. Feed only valid readings; the state
+ * keeps its value across invalid ones. */
+#define FK_NTC_IIR_ALPHA 0.25f
+
+typedef struct {
+    float y;
+    bool primed;
+} fk_iir_t;
+
+/* Filters x (0.01 °C) and returns the filtered value, rounded. */
+int16_t fk_iir_step(fk_iir_t *f, int16_t x);
+
 /* Flow in 0.01 L/min from pulses counted over windowMs. 0 if windowMs is 0.
  * Saturates at 655.35 L/min. */
 uint16_t fk_flow_centi_lpm(uint32_t pulses, uint32_t windowMs);

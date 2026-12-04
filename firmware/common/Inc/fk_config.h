@@ -53,6 +53,15 @@
 #define FK_BOOST_SETTLE_MS 50U       // BOOST_EN on, then this, then YFB7_EN
 #define FK_YFB7_SETTLE_MS 100U       // YF-B7 powered, then start counting
 #define FK_NTC_SETTLE_MS 20U         // NTC_BIAS on, then sample (as FrostKernST)
+
+/* NTC CALIBRATION, one offset per slave board (0.01 °C, added to the raw
+ * reading before the IIR filter). Single point, 2026-12-04: both boards in
+ * the main container, reference thermometer 16.5 °C; inlet read 20.9 °C,
+ * outlet 20.5 °C. A board not listed here gets no offset. */
+#define FK_NTC_CAL_INLET_IEEE 0x0080E1FFFE32FC28ULL
+#define FK_NTC_CAL_INLET_CENTI (-440)
+#define FK_NTC_CAL_OUTLET_IEEE 0x0080E1FFFE32FD70ULL
+#define FK_NTC_CAL_OUTLET_CENTI (-400)
 // Report on change or at least this often. The Master forces the radiator
 // to 100 % when its input is older than 90 s (APP_FAN_INPUT_MAX_AGE_MS),
 // so this stays well below that, also in Idle.

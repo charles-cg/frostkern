@@ -22,6 +22,7 @@
 #define NTC_BIAS_PORT GPIOB
 
 static LPTIM_HandleTypeDef hlptim1;
+static fk_iir_t ntcFilter; /* NTC temperature, 0.01 °C. */
 
 static bool flowPowered;
 static uint16_t lastCount;
@@ -169,9 +170,21 @@ static void SensorTask(void *argument)
     bool sentBefore = false;
     uint32_t sentAt = 0U;
     uint8_t sequence = 0U;
+    bool calKnown = false;
+    int16_t calCenti = 0;
 
     for (;;) {
         const uint32_t start = NowMs();
+
+        /* Per-board NTC offset, picked by our IEEE once the stack exists.
+         * The filter restarts so it doesn't average uncorrected readings. */
+        uint64_t ownIeee;
+        if (!calKnown && fk_zb_own_ieee(&ownIeee)) {
+            calCenti = fk_ntc_offset_centi(ownIeee);
+            calKnown = true;
+            ntcFilter.primed = false;
+            LOG_INFO_APP("Sensor: NTC offset %d cC", (int)calCenti);
+        }
 
         /* Flow. Active: sensor stays powered, the reading covers the time
          * since the previous sample. Idle: a short window every 5 min. */
@@ -193,6 +206,12 @@ static void SensorTask(void *argument)
         const bool adcOk = ReadAnalog(&ntcRaw, &batRaw);
         int16_t tempCenti = 0;
         const bool tempOk = adcOk && fk_ntc_centi_celsius(ntcRaw, &tempCenti);
+        const int16_t measuredCenti = tempCenti;
+        if (tempOk) {
+            /* Calibration offset first, then the IIR as in FrostKernST;
+             * everything below (faults, mode, report) uses the result. */
+            tempCenti = fk_iir_step(&ntcFilter, (int16_t)(tempCenti + calCenti));
+        }
         const uint16_t batteryMv = adcOk ? fk_battery_mv(batRaw) : 0U;
 
         /* Faults (§10). */
@@ -240,8 +259,9 @@ static void SensorTask(void *argument)
             .mode = (uint8_t)mode,
         };
 
-        LOG_INFO_APP("Sensor: T=%d cC (raw %u) flow=%u cL/min bat=%u mV faults=0x%02X",
-                     (int)report.tempCentiC, (unsigned)ntcRaw, (unsigned)report.flowCentiLpm,
+        LOG_INFO_APP("Sensor: T=%d cC (measured %d, raw %u) flow=%u cL/min bat=%u mV faults=0x%02X",
+                     (int)report.tempCentiC, (int)measuredCenti, (unsigned)ntcRaw,
+                     (unsigned)report.flowCentiLpm,
                      (unsigned)batteryMv, (unsigned)faults);
 
         const bool urgent = report.faults != last.faults;

@@ -62,6 +62,29 @@ static void test_battery_percent(void)
     }
 }
 
+static void test_ntc_offset(void)
+{
+    assert(fk_ntc_offset_centi(0x0080E1FFFE32FC28ULL) == -440); /* inlet */
+    assert(fk_ntc_offset_centi(0x0080E1FFFE32FD70ULL) == -400); /* outlet */
+    assert(fk_ntc_offset_centi(0x0080E1FFFE32FC18ULL) == 0);    /* not calibrated */
+    assert(fk_ntc_offset_centi(0) == 0);
+}
+
+static void test_iir(void)
+{
+    fk_iir_t f = {0};
+    assert(fk_iir_step(&f, 2000) == 2000); /* first reading seeds the filter */
+    assert(fk_iir_step(&f, 2400) == 2100); /* 2000 + 0.25 * 400 */
+    assert(fk_iir_step(&f, 2400) == 2175); /* 2100 + 0.25 * 300 */
+    for (int i = 0; i < 60; ++i) {
+        (void)fk_iir_step(&f, 2400);
+    }
+    assert(fk_iir_step(&f, 2400) == 2400); /* settles on a steady input */
+    fk_iir_t n = {0};
+    assert(fk_iir_step(&n, -500) == -500);
+    assert(fk_iir_step(&n, -100) == -400); /* negative temperatures too */
+}
+
 static void test_flow(void)
 {
     assert(fk_flow_centi_lpm(10, 0) == 0);
@@ -107,6 +130,8 @@ int main(void)
     test_ntc();
     test_battery();
     test_battery_percent();
+    test_iir();
+    test_ntc_offset();
     test_flow();
     test_uart_roundtrip();
     test_fan_policy();

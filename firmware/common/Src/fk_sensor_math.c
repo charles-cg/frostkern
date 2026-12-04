@@ -1,5 +1,7 @@
 #include "fk_sensor_math.h"
 
+#include "fk_config.h"
+
 #include <math.h>
 
 bool fk_ntc_centi_celsius(uint16_t raw, int16_t *centi)
@@ -15,6 +17,28 @@ bool fk_ntc_centi_celsius(uint16_t raw, int16_t *centi)
     }
     *centi = (int16_t)value;
     return true;
+}
+
+int16_t fk_ntc_offset_centi(uint64_t ieee)
+{
+    if (ieee == FK_NTC_CAL_INLET_IEEE) {
+        return FK_NTC_CAL_INLET_CENTI;
+    }
+    if (ieee == FK_NTC_CAL_OUTLET_IEEE) {
+        return FK_NTC_CAL_OUTLET_CENTI;
+    }
+    return 0;
+}
+
+int16_t fk_iir_step(fk_iir_t *f, int16_t x)
+{
+    if (!f->primed) {
+        f->y = (float)x;
+        f->primed = true;
+    } else {
+        f->y += FK_NTC_IIR_ALPHA * ((float)x - f->y);
+    }
+    return (int16_t)lroundf(f->y);
 }
 
 uint16_t fk_battery_mv(uint16_t raw)

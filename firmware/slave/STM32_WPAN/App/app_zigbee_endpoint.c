@@ -348,6 +348,16 @@ void fk_zb_set_link_up( bool up )
   fkNetworkUp = up;
 }
 
+bool fk_zb_own_ieee( uint64_t * ieee )
+{
+  if ( ieee == NULL || stZigbeeAppInfo.pstZigbee == NULL )
+  {
+    return false;
+  }
+  *ieee = ZbExtendedAddress( stZigbeeAppInfo.pstZigbee );
+  return true;
+}
+
 /* Called from SensorTask, like ST's FreeRTOS examples call the ZCL client
  * from their application task. */
 bool fk_zb_send_report( fk_link_report_t * report )
