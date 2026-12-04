@@ -1,54 +1,69 @@
 import { Switch } from "@expo/ui";
-import { StyleSheet } from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 
+import Card from "@/components/card";
+import IconBadge, { type IconName } from "@/components/icon-badge";
 import { ThemedHost } from "@/components/themed-host";
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
+import { Spacing, type ThemeColor } from "@/constants/theme";
 
 type SettingSwitchProps = {
   label: string;
   description?: string;
+  icon?: IconName;
+  iconColor?: ThemeColor;
   value: boolean;
   onValueChange: (value: boolean) => void;
+  // Extra content under the row, inside the same card.
+  children?: ReactNode;
 };
 
 export default function SettingSwitch({
   label,
   description,
+  icon,
+  iconColor = "accent",
   value,
   onValueChange,
+  children,
 }: SettingSwitchProps) {
   return (
-    <ThemedView type="surface" style={styles.card}>
-      <ThemedView type="surface" style={styles.text}>
-        <ThemedText type="default">{label}</ThemedText>
-        {description ? (
-          <ThemedText type="caption" themeColor="textSecondary">
-            {description}
+    <Card>
+      <View style={styles.row}>
+        {icon ? <IconBadge icon={icon} color={iconColor} /> : null}
+        <View style={styles.text}>
+          <ThemedText type="default" style={styles.label}>
+            {label}
           </ThemedText>
-        ) : null}
-      </ThemedView>
+          {description ? (
+            <ThemedText type="caption" themeColor="textSecondary">
+              {description}
+            </ThemedText>
+          ) : null}
+        </View>
 
-      {/* Host is the bridge between React Native and the native UI. */}
-      <ThemedHost matchContents>
-        <Switch value={value} onValueChange={onValueChange} />
-      </ThemedHost>
-    </ThemedView>
+        {/* Host is the bridge between React Native and the native UI. */}
+        <ThemedHost matchContents>
+          <Switch value={value} onValueChange={onValueChange} />
+        </ThemedHost>
+      </View>
+      {children}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
+  row: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.three,
-    borderRadius: 12,
-    padding: Spacing.three,
-    alignSelf: "stretch",
-    marginHorizontal: 10,
   },
   text: {
     flex: 1,
+    gap: Spacing.half,
+  },
+  label: {
+    fontWeight: "600",
   },
 });

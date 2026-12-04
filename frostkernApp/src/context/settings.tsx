@@ -32,7 +32,8 @@ function loadLanguage(): Language {
 function applyTheme(theme: ThemePreference) {
   // Overrides the color scheme for the whole app, native parts included
   // (tab bar, Expo UI controls). "unspecified" goes back to the phone's.
-  Appearance.setColorScheme(theme === "system" ? "unspecified" : theme);
+  // Missing on web and in the release build's server render, so guard it.
+  Appearance.setColorScheme?.(theme === "system" ? "unspecified" : theme);
 }
 
 // Runs once when the app starts, before the first screen is drawn, so a saved

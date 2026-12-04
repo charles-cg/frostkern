@@ -1,21 +1,21 @@
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 
+import Card from "@/components/card";
+import IconBadge, { type IconName } from "@/components/icon-badge";
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
 import { Spacing, type ThemeColor } from "@/constants/theme";
 import { useSettings } from "@/context/settings";
-import { useTheme } from "@/hooks/use-theme";
 import type { TranslationKey } from "@/i18n/translations";
 
 export type EngineState = "normal" | "warning" | "overheat";
 
 const STATE_CONFIG: Record<
   EngineState,
-  { label: TranslationKey; color: ThemeColor }
+  { label: TranslationKey; color: ThemeColor; icon: IconName }
 > = {
-  normal: { label: "engineNormal", color: "success" },
-  warning: { label: "engineWarning", color: "warning" },
-  overheat: { label: "engineOverheat", color: "danger" },
+  normal: { label: "engineNormal", color: "success", icon: "shield-check-outline" },
+  warning: { label: "engineWarning", color: "warning", icon: "alert-outline" },
+  overheat: { label: "engineOverheat", color: "danger", icon: "fire" },
 };
 
 type EngineStateCardProps = {
@@ -23,34 +23,29 @@ type EngineStateCardProps = {
   detail?: string;
 };
 
+// The banner at the top of the dashboard, tinted with the state's color.
 export default function EngineStateCard({
   state,
   detail,
 }: EngineStateCardProps) {
-  const theme = useTheme();
   const { t } = useSettings();
-  const { label, color } = STATE_CONFIG[state];
+  const { label, color, icon } = STATE_CONFIG[state];
 
   return (
-    <ThemedView
-      type="surface"
-      style={[styles.card, { borderLeftColor: theme[color] }]}
-    >
-      <ThemedView style={[styles.dot, { backgroundColor: theme[color] }]} />
-      <ThemedView type="surface" style={styles.content}>
-        <ThemedText type="default" themeColor="textSecondary">
+    <Card tint={color} style={styles.card}>
+      <IconBadge icon={icon} color={color} size={52} />
+      <View style={styles.content}>
+        <ThemedText type="eyebrow" themeColor={color}>
           {t("engineState")}
         </ThemedText>
-        <ThemedText type="title" themeColor={color}>
-          {t(label)}
-        </ThemedText>
+        <ThemedText type="title">{t(label)}</ThemedText>
         {detail ? (
           <ThemedText type="small" themeColor="textSecondary">
             {detail}
           </ThemedText>
         ) : null}
-      </ThemedView>
-    </ThemedView>
+      </View>
+    </Card>
   );
 }
 
@@ -59,19 +54,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.three,
-    borderRadius: 12,
-    paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.four,
-    borderLeftWidth: 4,
-    alignSelf: "stretch",
-    marginHorizontal: 10,
-  },
-  dot: {
-    width: 16,
-    height: 16,
-    borderRadius: 8,
   },
   content: {
     flex: 1,
+    gap: Spacing.half,
   },
 });

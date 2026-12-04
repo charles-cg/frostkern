@@ -2,30 +2,48 @@ import { Platform } from "react-native";
 
 export const Colors = {
   light: {
-    text: "#14222B",
-    background: "#F4F8FA",
+    text: "#0F1E28",
+    background: "#EEF3F7",
     surface: "#FFFFFF",
-    textSecondary: "#5B6B76",
-    accent: "#0B7A9E",
-    success: "#1E8E5A",
-    warning: "#D4501A",
-    danger: "#A3154F",
-    // Inlet readings use the accent; outlet readings a warm gold.
-    sensorIn: "#0B7A9E",
-    sensorOut: "#C99A1E",
+    // Hairline card borders and dividers.
+    border: "#DCE5EB",
+    textSecondary: "#5E6E79",
+    accent: "#1479B8",
+    success: "#178A57",
+    warning: "#D4651A",
+    danger: "#B3245C",
+    // Inlet readings use a frost blue; outlet readings a warm gold.
+    sensorIn: "#1479B8",
+    sensorOut: "#C38D12",
+    // Air coming out of the A/C (Master DS18B20).
+    sensorAir: "#6A55C8",
   },
   dark: {
-    text: "#E8F1F5",
-    background: "#0D1519",
-    surface: "#16222A",
-    textSecondary: "#93A5B0",
-    accent: "#6FD3F0",
+    text: "#E9F2F7",
+    background: "#0A1217",
+    surface: "#131E25",
+    border: "#22313A",
+    textSecondary: "#8FA2AE",
+    accent: "#6CCBF0",
     success: "#5BD69A",
-    warning: "#FF8A3D",
-    danger: "#FF5A90",
-    sensorIn: "#6FD3F0",
-    sensorOut: "#F2D06B",
+    warning: "#FF9A52",
+    danger: "#FF6B9A",
+    sensorIn: "#6CCBF0",
+    sensorOut: "#F2CB62",
+    sensorAir: "#B3A5FF",
   },
+} as const;
+
+// "#RRGGBB" + opacity 0..1 -> "#RRGGBBAA", for tinted backgrounds and borders.
+export function withAlpha(hex: string, opacity: number): string {
+  const a = Math.round(Math.min(1, Math.max(0, opacity)) * 255);
+  return `${hex}${a.toString(16).padStart(2, "0")}`;
+}
+
+export const Radius = {
+  small: 10,
+  card: 20,
+  pill: 999,
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;

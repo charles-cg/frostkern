@@ -2,6 +2,8 @@ import { useState } from "react";
 import { StyleSheet, type LayoutChangeEvent } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 
+import Card from "@/components/card";
+import IconBadge from "@/components/icon-badge";
 import { ThemedText } from "@/components/themed-text";
 import { ThemedView } from "@/components/themed-view";
 import { SENSORS, type SensorId } from "@/constants/sensors";
@@ -11,7 +13,11 @@ import { useTheme } from "@/hooks/use-theme";
 
 type LineGraphProps = {
   sensor: SensorId;
+  // Oldest first; the newest point is drawn on the right.
   data: number[];
+  // The live reading for the header, null = no valid reading right now.
+  // Not data's last point: that one can be up to 5 s old, or missing.
+  current: number | null;
   height?: number;
 };
 
@@ -25,21 +31,28 @@ const LABEL_HALF_HEIGHT = 8;
 export default function LineGraph({
   sensor,
   data,
+  current,
   height = 180,
 }: LineGraphProps) {
   const theme = useTheme();
   const { t } = useSettings();
-  const { unit, color } = SENSORS[sensor];
+  const { unit, color, icon, decimals, graphMinSpan } = SENSORS[sensor];
   const [width, setWidth] = useState(0);
 
   const onLayout = (event: LayoutChangeEvent) => {
     setWidth(event.nativeEvent.layout.width);
   };
 
-  const min = Math.min(...data);
-  const max = Math.max(...data);
-  const range = max - min || 1; // avoid dividing by 0 when all values match
-  const latest = data[data.length - 1];
+  // Y range: the data's, widened around its middle to at least graphMinSpan.
+  // A steady reading then sits mid-graph with distinct axis labels, instead
+  // of tiny noise filling the whole height (or Infinity with no data).
+  const dataMin = data.length > 0 ? Math.min(...data) : 0;
+  const dataMax = data.length > 0 ? Math.max(...data) : 0;
+  const span = Math.max(dataMax - dataMin, graphMinSpan);
+  const middle = (dataMin + dataMax) / 2;
+  const min = middle - span / 2;
+  const max = middle + span / 2;
+  const range = max - min;
 
   const stepX = data.length > 1 ? (width - INSET * 2) / (data.length - 1) : 0;
   const points = data.map((value, i) => ({
@@ -69,16 +82,14 @@ export default function LineGraph({
       : "";
 
   return (
-    <ThemedView
-      type="surface"
-      style={[styles.card, { borderLeftColor: theme[color] }]}
-    >
+    <Card style={styles.card}>
       <ThemedView type="surface" style={styles.header}>
-        <ThemedText type="subtitle" themeColor="textSecondary">
+        <IconBadge icon={icon} color={color} size={32} />
+        <ThemedText type="eyebrow" themeColor="textSecondary" style={styles.name}>
           {t(sensor)}
         </ThemedText>
         <ThemedText type="subtitle">
-          {latest?.toFixed(1) ?? "--"}
+          {current === null ? "—" : current.toFixed(decimals)}
           <ThemedText type="small" themeColor="textSecondary">
             {" "}
             {unit}
@@ -88,14 +99,14 @@ export default function LineGraph({
 
       <ThemedView type="surface" style={styles.plotRow}>
         <ThemedView type="surface" style={[styles.yAxis, { height }]}>
-          {gridLines.map(({ y, value }) => (
+          {data.length > 0 && gridLines.map(({ y, value }) => (
             <ThemedText
               key={y}
               type="caption"
               themeColor="textSecondary"
               style={[styles.yLabel, { top: y - LABEL_HALF_HEIGHT }]}
             >
-              {value.toFixed(1)}
+              {value.toFixed(decimals)}
             </ThemedText>
           ))}
         </ThemedView>
@@ -144,25 +155,28 @@ export default function LineGraph({
               ))}
             </Svg>
           ) : null}
+          {data.length === 0 ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.waiting}>
+              {t("graphWaiting")}
+            </ThemedText>
+          ) : null}
         </ThemedView>
       </ThemedView>
-    </ThemedView>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 12,
-    padding: Spacing.three,
-    gap: Spacing.two,
-    alignSelf: "stretch",
-    marginHorizontal: 10,
-    borderLeftWidth: 4,
+    gap: Spacing.three,
   },
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "baseline",
+    alignItems: "center",
+    gap: Spacing.two,
+  },
+  name: {
+    flex: 1,
   },
   plotRow: {
     flexDirection: "row",
@@ -178,5 +192,9 @@ const styles = StyleSheet.create({
   },
   plot: {
     flex: 1,
+    justifyContent: "center",
+  },
+  waiting: {
+    textAlign: "center",
   },
 });

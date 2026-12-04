@@ -1,51 +1,81 @@
-import { StyleSheet } from "react-native";
+import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 
+import Card from "@/components/card";
+import IconBadge from "@/components/icon-badge";
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
 import { SENSORS, type SensorId } from "@/constants/sensors";
 import { Spacing } from "@/constants/theme";
 import { useSettings } from "@/context/settings";
-import { useTheme } from "@/hooks/use-theme";
 
 type SensorCardProps = {
   sensor: SensorId;
   value: string;
+  // Wide: icon and value side by side, for a card that takes a whole row.
+  wide?: boolean;
+  // Extra line under the value, e.g. a battery's charge bar.
+  footer?: ReactNode;
 };
 
-export default function SensorCard({ sensor, value }: SensorCardProps) {
-  const theme = useTheme();
+export default function SensorCard({ sensor, value, wide, footer }: SensorCardProps) {
   const { t } = useSettings();
-  const { unit, color } = SENSORS[sensor];
+  const { unit, color, icon } = SENSORS[sensor];
+
+  const reading = (
+    <ThemedText type="value">
+      {value}
+      <ThemedText type="small" themeColor="textSecondary">
+        {" "}
+        {unit}
+      </ThemedText>
+    </ThemedText>
+  );
+
+  if (wide) {
+    return (
+      <Card style={styles.wide}>
+        <IconBadge icon={icon} color={color} size={44} />
+        <View style={styles.wideText}>
+          <ThemedText type="eyebrow" themeColor="textSecondary">
+            {t(sensor)}
+          </ThemedText>
+          {reading}
+          {footer}
+        </View>
+      </Card>
+    );
+  }
 
   return (
-    <ThemedView
-      type="surface"
-      style={[styles.card, { borderLeftColor: theme[color] }]}
-    >
-      <ThemedText type="subtitle" themeColor="textSecondary">
+    <Card style={styles.card}>
+      <View style={styles.top}>
+        <IconBadge icon={icon} color={color} />
+      </View>
+      <ThemedText type="eyebrow" themeColor="textSecondary" numberOfLines={1}>
         {t(sensor)}
       </ThemedText>
-      <ThemedText type="value">
-        {value}
-        <ThemedText type="small" themeColor="textSecondary">
-          {" "}
-          {unit}
-        </ThemedText>
-      </ThemedText>
-    </ThemedView>
+      {reading}
+      {footer}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderRadius: 12,
-    padding: Spacing.three,
-    gap: Spacing.two,
-    flexGrow: 1,
-    flexBasis: "40%",
-    borderLeftWidth: 4,
-    // Cards in a row get the same height; this pins the value to the bottom,
-    // so values line up even if one label wraps onto two lines.
+    flex: 1,
+    // Pins the value to the bottom so values line up across a row.
     justifyContent: "space-between",
+  },
+  top: {
+    marginBottom: Spacing.two,
+  },
+  wide: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.three,
+  },
+  wideText: {
+    flex: 1,
+    gap: Spacing.half,
   },
 });

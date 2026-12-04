@@ -1,10 +1,9 @@
 import { TextInput } from "@expo/ui";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 
 import { ThemedHost } from "@/components/themed-host";
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
-import { Spacing } from "@/constants/theme";
+import { Radius, Spacing } from "@/constants/theme";
 import { useTheme } from "@/hooks/use-theme";
 
 type SettingInputProps = {
@@ -12,25 +11,39 @@ type SettingInputProps = {
   unit: string;
   defaultValue: string;
   onChangeText: (text: string) => void;
+  // Shown in red under the row, e.g. "Enter a number".
+  error?: string;
+  // Draws a hairline above the row, to separate rows inside one card.
+  divider?: boolean;
 };
 
+// One labelled number row; put several inside a Card.
 export default function SettingInput({
   label,
   unit,
   defaultValue,
   onChangeText,
+  error,
+  divider,
 }: SettingInputProps) {
   const theme = useTheme();
 
   return (
-    <ThemedView type="surface" style={styles.card}>
-      <ThemedText type="small" themeColor="textSecondary">
-        {label}
-      </ThemedText>
-
-      <ThemedView type="surface" style={styles.row}>
+    <View
+      style={[
+        styles.wrap,
+        divider && {
+          borderTopWidth: StyleSheet.hairlineWidth,
+          borderTopColor: theme.border,
+        },
+      ]}
+    >
+      <View style={styles.row}>
+        <ThemedText type="small" style={styles.label}>
+          {label}
+        </ThemedText>
         {/* matchContents vertical: the Host takes the input's height, while
-            flex: 1 lets it fill the row's width. */}
+            the fixed width keeps every box in the card lined up. */}
         <ThemedHost matchContents={{ vertical: true }} style={styles.host}>
           <TextInput
             defaultValue={defaultValue}
@@ -39,43 +52,44 @@ export default function SettingInput({
             placeholder="0.0"
             style={{
               backgroundColor: theme.background,
-              borderRadius: 8,
+              borderRadius: Radius.small,
               paddingHorizontal: Spacing.three,
               paddingVertical: Spacing.two,
             }}
-            textStyle={{ fontSize: 20, fontWeight: "600", color: theme.text }}
+            textStyle={{ fontSize: 18, fontWeight: "700", color: theme.text }}
           />
         </ThemedHost>
-        <ThemedText
-          type="default"
-          themeColor="textSecondary"
-          style={styles.unit}
-        >
+        <ThemedText type="small" themeColor="textSecondary" style={styles.unit}>
           {unit}
         </ThemedText>
-      </ThemedView>
-    </ThemedView>
+      </View>
+      {error ? (
+        <ThemedText type="caption" themeColor="danger">
+          {error}
+        </ThemedText>
+      ) : null}
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    gap: Spacing.two,
-    borderRadius: 12,
-    padding: Spacing.three,
-    alignSelf: "stretch",
-    marginHorizontal: 10,
+  wrap: {
+    gap: Spacing.one,
+    paddingVertical: Spacing.two,
   },
   row: {
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.two,
   },
-  host: {
+  label: {
     flex: 1,
+  },
+  host: {
+    width: 110,
   },
   // Fixed width so every input box lines up, whatever the unit's length.
   unit: {
-    width: 48,
+    width: 44,
   },
 });

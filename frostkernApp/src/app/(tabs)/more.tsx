@@ -1,13 +1,16 @@
+import Constants from "expo-constants";
+import { StyleSheet, View } from "react-native";
+
+import IconBadge from "@/components/icon-badge";
+import Screen from "@/components/screen";
+import Section from "@/components/section";
 import SettingPicker from "@/components/setting-picker";
-import { ThemedView } from "@/components/themed-view";
+import { ThemedText } from "@/components/themed-text";
 import { Spacing } from "@/constants/theme";
 import { useSettings, type ThemePreference } from "@/context/settings";
 import { LANGUAGE_NAMES, type Language } from "@/i18n/translations";
-import { Platform, ScrollView, StyleSheet } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-export default function Index() {
-  const insets = useSafeAreaInsets();
+export default function More() {
   const { theme, setTheme, language, setLanguage, t } = useSettings();
 
   const themeOptions: { label: string; value: ThemePreference }[] = [
@@ -21,39 +24,47 @@ export default function Index() {
   );
 
   return (
-    <ThemedView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.content,
-          {
-            paddingTop: insets.top + Spacing.three,
-            paddingBottom:
-              (Platform.OS === "ios" ? insets.bottom : 0) + Spacing.three,
-          },
-        ]}
-      >
+    <Screen title={t("tabMore")}>
+      <Section title={t("preferences")}>
         <SettingPicker
           label={t("appearance")}
+          icon="palette-outline"
           options={themeOptions}
           value={theme}
           onValueChange={setTheme}
         />
         <SettingPicker
           label={t("language")}
+          icon="translate"
           options={languageOptions}
           value={language}
           onValueChange={setLanguage}
         />
-      </ScrollView>
-    </ThemedView>
+      </Section>
+
+      <View style={styles.about}>
+        <IconBadge icon="snowflake" color="accent" size={44} />
+        <ThemedText type="default" style={styles.bold}>
+          FrostKern {Constants.expoConfig?.version ?? ""}
+        </ThemedText>
+        <ThemedText type="caption" themeColor="textSecondary" style={styles.center}>
+          {t("about")}
+        </ThemedText>
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
+  about: {
+    alignItems: "center",
+    gap: Spacing.one,
+    paddingTop: Spacing.four,
   },
-  content: {
-    gap: 12,
+  bold: {
+    fontWeight: "700",
+  },
+  center: {
+    textAlign: "center",
   },
 });

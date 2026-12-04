@@ -1,13 +1,15 @@
 import { Picker } from "@expo/ui";
-import { Platform, StyleSheet } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
+import Card from "@/components/card";
+import IconBadge, { type IconName } from "@/components/icon-badge";
 import { ThemedHost } from "@/components/themed-host";
 import { ThemedText } from "@/components/themed-text";
-import { ThemedView } from "@/components/themed-view";
 import { Spacing } from "@/constants/theme";
 
 type SettingPickerProps<T extends string> = {
   label: string;
+  icon?: IconName;
   options: { label: string; value: T }[];
   value: T;
   onValueChange: (value: T) => void;
@@ -15,12 +17,14 @@ type SettingPickerProps<T extends string> = {
 
 export default function SettingPicker<T extends string>({
   label,
+  icon,
   options,
   value,
   onValueChange,
 }: SettingPickerProps<T>) {
   return (
-    <ThemedView type="surface" style={styles.card}>
+    <Card style={styles.card}>
+      {icon ? <IconBadge icon={icon} color="accent" /> : null}
       <ThemedText type="default" style={styles.label}>
         {label}
       </ThemedText>
@@ -28,25 +32,27 @@ export default function SettingPicker<T extends string>({
       {/* appearance="menu": a native dropdown menu on iOS and Android.
           On Android it's a Material text field that wants ~280dp, which
           squeezes the label, so we cap its width there. */}
-      <ThemedHost
-        matchContents={Platform.OS === "android" ? { vertical: true } : true}
-        style={Platform.OS === "android" ? styles.androidPicker : undefined}
-      >
-        <Picker
-          appearance="menu"
-          selectedValue={value}
-          onValueChange={onValueChange}
+      <View>
+        <ThemedHost
+          matchContents={Platform.OS === "android" ? { vertical: true } : true}
+          style={Platform.OS === "android" ? styles.androidPicker : undefined}
         >
-          {options.map((option) => (
-            <Picker.Item
-              key={option.value}
-              label={option.label}
-              value={option.value}
-            />
-          ))}
-        </Picker>
-      </ThemedHost>
-    </ThemedView>
+          <Picker
+            appearance="menu"
+            selectedValue={value}
+            onValueChange={onValueChange}
+          >
+            {options.map((option) => (
+              <Picker.Item
+                key={option.value}
+                label={option.label}
+                value={option.value}
+              />
+            ))}
+          </Picker>
+        </ThemedHost>
+      </View>
+    </Card>
   );
 }
 
@@ -55,13 +61,10 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.three,
-    borderRadius: 12,
-    padding: Spacing.three,
-    alignSelf: "stretch",
-    marginHorizontal: 10,
   },
   label: {
     flex: 1,
+    fontWeight: "600",
   },
   androidPicker: {
     width: 150,
