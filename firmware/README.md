@@ -1,8 +1,8 @@
-# STM32 firmware: CubeMX + CMake implementation
+# STM32 firmware: CubeMX + CMake (used in the demo)
 
 Firmware for the STM32WBA55 on the [`wba55_v1`](../hardware/wba55_v1/README.md) board.
 It is split into two CubeMX projects, one per Zigbee role, and a folder of shared code.
-It speaks the same UART v1 contract as [`FrostKernST`](../FrostKernST/README.md), so the [ESP32 station](esp32/station/README.md) and the app work unchanged.
+This is the firmware that ran on the controller and target boards in the demo. It speaks the same UART v1 contract as the earlier [`FrostKernST`](../FrostKernST/README.md) implementation, so the [ESP32 station](esp32/station/README.md) and the app work unchanged.
 How the pieces fit together is described in [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md).
 
 ```

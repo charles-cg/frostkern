@@ -3,7 +3,7 @@
 ESP-IDF firmware for the **Seeed XIAO ESP32-C5** that sits on the controller board.
 It reads the Master's UART v1 frames and publishes them to Firebase Realtime Database.
 It also applies the fan settings the app writes back to Firebase.
-It works with either STM32 implementation (`FrostKernST` or `firmware/master`).
+In the demo it ran against `firmware/master`. It also parses the reference `FrostKernST` firmware's frames, which have no battery frame (`0x15`).
 
 See [docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md) for the frame list and the Firebase layout.
 

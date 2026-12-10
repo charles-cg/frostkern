@@ -36,33 +36,35 @@ The code and docs also call the controller the **Master** and the target boards 
 | Folder | What it is | Docs |
 |---|---|---|
 | [`hardware/wba55_v1`](hardware/wba55_v1) | KiCad 10 project for the custom STM32WBA55 board used as both controller and target: schematic, PCB, footprints, JLCPCB fabrication files, BOM | [README](hardware/wba55_v1/README.md) |
-| [`FrostKernST`](FrostKernST) | STM32 firmware, **STM32CubeIDE** implementation (Master and Slave build profiles in one project), with host-side unit tests | [README (es)](FrostKernST/README.md), [UART protocol](FrostKernST/docs/UART_PROTOCOL.md) |
-| [`firmware/master`](firmware/master), [`firmware/slave`](firmware/slave), [`firmware/common`](firmware/common) | STM32 firmware, **CubeMX + CMake** implementation (two projects plus shared code). Adds slave battery telemetry and low-power sampling | [README](firmware/README.md) |
+| [`firmware/master`](firmware/master), [`firmware/slave`](firmware/slave), [`firmware/common`](firmware/common) | **STM32 firmware used in the demo.** CubeMX + CMake, one project per role plus shared code | [README](firmware/README.md) |
+| [`FrostKernST`](FrostKernST) | Earlier STM32CubeIDE implementation (Master and Slave build profiles in one project), with host-side unit tests. Source of the UART protocol, fan policy and DS18B20 driver that the demo firmware ported. Kept as a reference | [README (es)](FrostKernST/README.md), [UART protocol](FrostKernST/docs/UART_PROTOCOL.md) |
 | [`firmware/esp32/station`](firmware/esp32/station) | ESP-IDF firmware for the XIAO ESP32-C5. Bridges the Master's UART to Firebase and syncs fan settings from the app | [README](firmware/esp32/station/README.md) |
 | [`ESP32/FrostKern_UART_Receiver`](ESP32/FrostKern_UART_Receiver) | Earlier Arduino receiver for the same UART link (serial console only). Kept as a reference and bench tool | [FrostKernST README (es)](FrostKernST/README.md) |
 | [`frostkernApp`](frostkernApp) | Mobile app (Expo / React Native, iOS, Android, web) | [README](frostkernApp/README.md) |
 | [`firmware/docs`](firmware/docs) | Design documents: FreeRTOS runtime plan, pin map, roadmap | |
 | [`docs`](docs) | System architecture: data flow, UART frames, Zigbee link, Firebase layout | [ARCHITECTURE](docs/ARCHITECTURE.md) |
 
-### Two STM32 firmware implementations
+### Which STM32 firmware to use
 
-The repository holds two STM32 implementations, written in parallel by the team. Both run on the same `wba55_v1` board.
-Both speak the same **UART v1** frame contract to the ESP32, so the ESP32 station and the app work with either one.
+**`firmware/master` + `firmware/slave` is the firmware that ran in the demo** and the one to build and flash.
 
-| | `FrostKernST` | `firmware/master` + `firmware/slave` |
+`FrostKernST` is a second implementation the team wrote in parallel on the same `wba55_v1` board. The demo firmware took over its UART v1 protocol, fan policy and DS18B20 driver, and added the rest.
+It is kept as a reference. Because both speak the same UART v1 contract, the ESP32 station also works with it, but the app's battery readings need frame `0x15`, which only the demo firmware sends.
+
+| | `firmware/master` + `firmware/slave` (demo) | `FrostKernST` (reference) |
 |---|---|---|
-| Tooling | STM32CubeIDE project, one `.ioc`, Master/Slave build configurations | STM32CubeMX → CMake, VS Code + STM32CubeCLT, one project per role |
-| Base | ST Zigbee FreeRTOS examples | ST `Zigbee_OnOff_*_FreeRtos` examples |
-| Slave → Master | Standard ZCL attribute reporting (temperature, flow) | One manufacturer-specific APS frame (cluster `0xFC00`) carrying temperature, flow, battery, faults, mode |
-| Extra | DS18B20 A/C air sensor, fan PWM, Zigbee persistence and recovery, large host test suite | Everything in the left column ported over, plus slave battery (`0x15` frame), Idle/Active sampling with power-gated sensors, per-board NTC calibration |
+| Tooling | STM32CubeMX → CMake, VS Code + STM32CubeCLT, one project per role | STM32CubeIDE project, one `.ioc`, Master/Slave build configurations |
+| Base | ST `Zigbee_OnOff_*_FreeRtos` examples | ST Zigbee FreeRTOS examples |
+| Slave → Master | One manufacturer-specific APS frame (cluster `0xFC00`) carrying temperature, flow, battery, faults, mode | Standard ZCL attribute reporting (temperature, flow) |
+| Features | DS18B20 A/C air sensor, fan PWM and AUTO policy (ported from FrostKernST), Zigbee persistence, slave battery (`0x15` frame), Idle/Active sampling with power-gated sensors, per-board NTC calibration | DS18B20, fan PWM, Zigbee persistence and recovery, large host test suite |
 
 ## Quick start
 
 | Goal | Steps |
 |---|---|
 | Open the board | Open `hardware/wba55_v1/wba55_v1.kicad_pro` in KiCad 10 |
-| Build STM32 firmware (CubeIDE) | See [FrostKernST/README.md](FrostKernST/README.md) |
-| Build STM32 firmware (CMake) | See [firmware/README.md](firmware/README.md) |
+| Build STM32 firmware (demo) | See [firmware/README.md](firmware/README.md) |
+| Build the reference CubeIDE firmware | See [FrostKernST/README.md](FrostKernST/README.md) |
 | Build ESP32 station | See [firmware/esp32/station/README.md](firmware/esp32/station/README.md) |
 | Run the app | See [frostkernApp/README.md](frostkernApp/README.md) |
 
@@ -71,8 +73,8 @@ Both speak the same **UART v1** frame contract to the ESP32, so the ESP32 statio
 These simulate the HAL, Zigbee stack and radio. They don't replace testing on the boards.
 
 ```bash
-python3 FrostKernST/tests/run_all_tests.py     # CubeIDE firmware
-sh firmware/common/test/run.sh                 # shared CMake firmware code
+sh firmware/common/test/run.sh                 # demo firmware, shared code
+python3 FrostKernST/tests/run_all_tests.py     # reference CubeIDE firmware
 sh firmware/esp32/station/test/run.sh          # ESP32 config sync
 bash ESP32/tests/run.sh                        # Arduino receiver
 ```

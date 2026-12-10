@@ -5,8 +5,8 @@ The component READMEs cover building and flashing:
 
 - [Repository overview](../README.md)
 - [Hardware: wba55_v1](../hardware/wba55_v1/README.md)
-- [STM32 firmware (CMake)](../firmware/README.md)
-- [STM32 firmware (CubeIDE, in Spanish)](../FrostKernST/README.md)
+- [STM32 firmware used in the demo (CMake)](../firmware/README.md)
+- [Reference STM32 firmware (CubeIDE, in Spanish)](../FrostKernST/README.md)
 - [ESP32 station](../firmware/esp32/station/README.md)
 - [App](../frostkernApp/README.md)
 
@@ -27,9 +27,7 @@ The controller hands out node ids 1/2 in join order, so after a reboot the same 
 
 - The Master forms the network and opens permit-join for 180 s at boot. Slaves search and join with backoff (1 s up to 60 s).
 - Zigbee persistence is on for both roles. Network keys and the PAN live in the last 24 KiB of flash, so a reboot rejoins without permit-join. A full chip erase is the factory reset.
-- The two firmware implementations send readings differently:
-  - **FrostKernST** uses standard ZCL attribute reporting: Temperature Measurement plus a flow cluster.
-  - **firmware/slave** sends one manufacturer-specific APS frame on cluster `0xFC00` with a fixed 20-byte payload (see `firmware/common/Inc/fk_link.h`):
+- The demo firmware (`firmware/slave`) sends one manufacturer-specific APS frame on cluster `0xFC00` with a fixed 20-byte payload (see `firmware/common/Inc/fk_link.h`):
 
     | Bytes | Field |
     |---|---|
@@ -43,6 +41,7 @@ The controller hands out node ids 1/2 in join order, so after a reboot the same 
     | 17–18 | fault flags |
     | 19 | mode (Idle/Active) |
 
+- The reference `FrostKernST` firmware uses standard ZCL attribute reporting instead (Temperature Measurement plus a flow cluster).
 - Slave sampling in `firmware/slave` (`firmware/common/Inc/fk_config.h`):
   - **Active** at ≥ 25 °C: NTC, battery and flow every 2 s.
   - **Idle** below 23 °C: every 30 s, with a 2 s flow window every 5 min.
