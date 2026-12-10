@@ -60,8 +60,10 @@ typedef struct ZigbeeAppInfoT
   uint32_t              lPersistNumWrites;
   uint32_t              lJoinDelay;
   uint64_t              dlExtendedAddress;
-  /* USER CODE BEGIN ZigbeeAppInfo_t */
 
+  /* USER CODE BEGIN ZigbeeAppInfo_t */
+  struct ZbZclClusterT *temperatureCluster;
+  struct ZbZclClusterT *flowCluster;
   /* USER CODE END ZigbeeAppInfo_t */
 
   struct ZbZclClusterT  * pstZbCluster[CLUSTER_NB_MAX];
@@ -112,7 +114,19 @@ extern void       APP_ZIGBEE_Error                        ( uint32_t ErrId, uint
 extern void       APP_ZIGBEE_SerialCommandInstallCode     ( uint8_t * pRxBuffer, uint16_t iRxBufferSize );
 
 /* USER CODE BEGIN EFP */
-
+bool APP_ZIGBEE_UpdateTemperature(void);
+void APP_ZIGBEE_ConfigFlowEndpoint(void);
+bool APP_ZIGBEE_UpdateFlow(void);
+void APP_ZIGBEE_ConfigureFlowReports(uint8_t nodeId, uint16_t shortAddress);
+void APP_ZIGBEE_ProcessFlowReportRetries(void);
+void APP_ZIGBEE_ProcessReportRecovery(void);
+void APP_ZIGBEE_LinkReady(void);
+void APP_ZIGBEE_RequestFreshReports(void);
+void APP_ZIGBEE_CancelFreshReports(void);
+void APP_ZIGBEE_ServiceMeasurements(void);
+void APP_ZIGBEE_ConfigureTemperatureReports(
+    uint8_t nodeId, uint16_t shortAddress);
+void APP_ZIGBEE_ProcessTemperatureReportRetries(void);
 /* USER CODE END EFP */
 
 #ifdef __cplusplus

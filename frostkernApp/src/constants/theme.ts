@@ -1,27 +1,49 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://unistyl.es/), etc.
- */
-
-import '@/global.css';
-
-import { Platform } from 'react-native';
+import { Platform } from "react-native";
 
 export const Colors = {
   light: {
-    text: '#000000',
-    background: '#ffffff',
-    backgroundElement: '#F0F0F3',
-    backgroundSelected: '#E0E1E6',
-    textSecondary: '#60646C',
+    text: "#0F1E28",
+    background: "#EEF3F7",
+    surface: "#FFFFFF",
+    // Hairline card borders and dividers.
+    border: "#DCE5EB",
+    textSecondary: "#5E6E79",
+    accent: "#1479B8",
+    success: "#178A57",
+    warning: "#D4651A",
+    danger: "#B3245C",
+    // Inlet readings use a frost blue; outlet readings a warm gold.
+    sensorIn: "#1479B8",
+    sensorOut: "#C38D12",
+    // Air coming out of the A/C (Master DS18B20).
+    sensorAir: "#6A55C8",
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: "#E9F2F7",
+    background: "#0A1217",
+    surface: "#131E25",
+    border: "#22313A",
+    textSecondary: "#8FA2AE",
+    accent: "#6CCBF0",
+    success: "#5BD69A",
+    warning: "#FF9A52",
+    danger: "#FF6B9A",
+    sensorIn: "#6CCBF0",
+    sensorOut: "#F2CB62",
+    sensorAir: "#B3A5FF",
   },
+} as const;
+
+// "#RRGGBB" + opacity 0..1 -> "#RRGGBBAA", for tinted backgrounds and borders.
+export function withAlpha(hex: string, opacity: number): string {
+  const a = Math.round(Math.min(1, Math.max(0, opacity)) * 255);
+  return `${hex}${a.toString(16).padStart(2, "0")}`;
+}
+
+export const Radius = {
+  small: 10,
+  card: 20,
+  pill: 999,
 } as const;
 
 export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
@@ -29,25 +51,25 @@ export type ThemeColor = keyof typeof Colors.light & keyof typeof Colors.dark;
 export const Fonts = Platform.select({
   ios: {
     /** iOS `UIFontDescriptorSystemDesignDefault` */
-    sans: 'system-ui',
+    sans: "system-ui",
     /** iOS `UIFontDescriptorSystemDesignSerif` */
-    serif: 'ui-serif',
+    serif: "ui-serif",
     /** iOS `UIFontDescriptorSystemDesignRounded` */
-    rounded: 'ui-rounded',
+    rounded: "ui-rounded",
     /** iOS `UIFontDescriptorSystemDesignMonospaced` */
-    mono: 'ui-monospace',
+    mono: "ui-monospace",
   },
   default: {
-    sans: 'normal',
-    serif: 'serif',
-    rounded: 'normal',
-    mono: 'monospace',
+    sans: "normal",
+    serif: "serif",
+    rounded: "normal",
+    mono: "monospace",
   },
   web: {
-    sans: 'var(--font-display)',
-    serif: 'var(--font-serif)',
-    rounded: 'var(--font-rounded)',
-    mono: 'var(--font-mono)',
+    sans: "var(--font-display)",
+    serif: "var(--font-serif)",
+    rounded: "var(--font-rounded)",
+    mono: "var(--font-mono)",
   },
 });
 
