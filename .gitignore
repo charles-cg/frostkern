@@ -11,6 +11,17 @@
 # Arduino: private local Wi-Fi settings
 /ESP32/FrostKern_UART_Receiver/wifi_config.h
 
+# Firmware build output (CubeMX CMake projects and ESP-IDF projects)
+firmware/**/build/
+
+# KiCad: local state, autosaves and backups
+*.kicad_prl
+**/.history/
+**/_restore_backup_*/
+*-backups/
+fp-info-cache
+*.lck
+
 # Python and desktop caches
 **/__pycache__/
 *.py[cod]
