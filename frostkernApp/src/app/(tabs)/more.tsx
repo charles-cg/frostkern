@@ -1,17 +1,19 @@
 import Constants from "expo-constants";
+import { Image } from "expo-image";
 import { StyleSheet, View } from "react-native";
 
-import IconBadge from "@/components/icon-badge";
 import Screen from "@/components/screen";
 import Section from "@/components/section";
 import SettingPicker from "@/components/setting-picker";
 import { ThemedText } from "@/components/themed-text";
 import { Spacing } from "@/constants/theme";
 import { useSettings, type ThemePreference } from "@/context/settings";
+import { useTheme } from "@/hooks/use-theme";
 import { LANGUAGE_NAMES, type Language } from "@/i18n/translations";
 
 export default function More() {
   const { theme, setTheme, language, setLanguage, t } = useSettings();
+  const colors = useTheme();
 
   const themeOptions: { label: string; value: ThemePreference }[] = [
     { label: t("themeSystem"), value: "system" },
@@ -43,7 +45,14 @@ export default function More() {
       </Section>
 
       <View style={styles.about}>
-        <IconBadge icon="snowflake" color="accent" size={44} />
+        {/* Logo with the snowflake cut out, tinted so it reads in light and dark. */}
+        <Image
+          source={require("@/assets/images/logo-mark.png")}
+          style={styles.logo}
+          tintColor={colors.text}
+          contentFit="contain"
+          accessibilityLabel="FrostKern"
+        />
         <ThemedText type="default" style={styles.bold}>
           FrostKern {Constants.expoConfig?.version ?? ""}
         </ThemedText>
@@ -60,6 +69,11 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: Spacing.one,
     paddingTop: Spacing.four,
+  },
+  logo: {
+    width: 72,
+    height: 72,
+    marginBottom: Spacing.one,
   },
   bold: {
     fontWeight: "700",
