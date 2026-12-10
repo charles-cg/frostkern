@@ -1,0 +1,9 @@
+(version 1)
+(rule "U5 pad spacing"
+    (condition "A.memberOfFootprint('U5') && B.memberOfFootprint('U5')")
+    (constraint clearance (min 0.15mm)))
+
+(rule "CN3 hole to pad"
+    (condition "A.memberOfFootprint('CN3') && B.memberOfFootprint('CN3')")
+    (constraint clearance (min 0.08mm))
+    (constraint hole_clearance (min 0.08mm)))

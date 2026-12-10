@@ -1,0 +1,29 @@
+# STM32CubeIDE: generated build outputs and local workspace
+/FrostKernST/Master/
+/FrostKernST/Slave/
+/FrostKernST/Debug/
+/FrostKernST/Release/
+**/.metadata/
+
+# Obsolete embedded copy of the repository
+/FrostKernST/frostkern/
+
+# Arduino: private local Wi-Fi settings
+/ESP32/FrostKern_UART_Receiver/wifi_config.h
+
+# Firmware build output (CubeMX CMake projects and ESP-IDF projects)
+firmware/**/build/
+
+# KiCad: local state, autosaves and backups
+*.kicad_prl
+**/.history/
+**/_restore_backup_*/
+*-backups/
+fp-info-cache
+*.lck
+
+# Python and desktop caches
+**/__pycache__/
+*.py[cod]
+.DS_Store
+Thumbs.db

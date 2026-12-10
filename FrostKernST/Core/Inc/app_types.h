@@ -7,7 +7,7 @@
  * NO transmitir structs crudos por UART/Zigbee: padding, enums y orden de
  * bytes no constituyen un protocolo. Serializar cada campo explicitamente.
  */
-#define APP_DATA_CONTRACT_VERSION 1U
+#define APP_DATA_CONTRACT_VERSION 2U
 #define APP_SLAVE_COUNT           2U
 #define APP_NODE_MASTER           0U
 #define APP_NODE_SLAVE_1          1U
@@ -41,6 +41,9 @@ typedef uint32_t AppSampleValidFlags;
 typedef struct {
     uint8_t source_node_id;    /* Slave 1/2; 254 antes de asignar su ID. */
     uint32_t sequence;         /* Aumenta por muestra; reinicia al arrancar. */
+    /* Internal handshake only; not serialized over Zigbee/UART. A refresh
+     * generation is acknowledged after taking a NEW complete flow window. */
+    uint32_t refresh_generation;
     uint32_t timestamp_ms;     /* Tiempo local desde arranque, modulo 2^32. */
     AppSampleValidFlags valid; /* Un campo sin bit valido NO se interpreta. */
     int16_t temperature_centi_c; /* 2534 = 25.34 grados C. */
@@ -101,7 +104,11 @@ typedef struct {
     AppActuatorState actuators;
     AppRuntimeState state;
     AppFaultFlags faults;
-    uint32_t updated_at_ms; /* Reloj local del equipo que guarda este estado. */
+    uint32_t updated_at_ms; /* Ultimo reporte de cualquier medicion. */
+    /* Master: cada variable tiene su propia frescura. No se persisten muestras. */
+    uint32_t temperature_report_at_ms;
+    uint32_t flow_report_at_ms;
+    AppSampleValidFlags reports_seen; /* Incluye reportes recibidos no validos. */
 } AppStatus;
 
 /* Comprobar rangos, valores enum y destino ANTES de aplicar un comando.
