@@ -1,56 +1,64 @@
-# Welcome to your Expo app 👋
+# FrostKern app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A mobile app (iOS, Android, web) that shows the cooling loop live and changes the fan settings.
+It is built with **Expo 58 / React Native 0.88**, expo-router and the Firebase JS SDK.
+It talks only to Firebase Realtime Database. The ESP32 bridge does the rest; see [docs/ARCHITECTURE.md](../docs/ARCHITECTURE.md) §4.
 
-## Get started
+## Screens
 
-1. Install dependencies
+| Tab | File | Shows |
+|---|---|---|
+| Dashboard | `src/app/(tabs)/index.tsx` | Engine state card (all OK / alarms), live sensor grid: loop temperature and flow per slave, A/C air temperature, bridge online/offline |
+| Graphs | `src/app/(tabs)/graph.tsx` | Rolling history of the water loop, the A/C section and battery levels |
+| Edit | `src/app/(tabs)/edit.tsx` | Fan settings: A/C fan on/off, radiator AUTO thresholds (T_off, T_on, T_full, min %). Validates input and shows whether the controller applied the change |
+| More | `src/app/(tabs)/more.tsx` | Language (English / Spanish), theme (system / light / dark), about |
 
-   ```bash
-   npm install
-   ```
+## Code map
 
-2. Start the app
+| Path | Contents |
+|---|---|
+| `src/lib/firebase.ts` | Firebase init from `EXPO_PUBLIC_FIREBASE_*` env vars |
+| `src/lib/firebase-auth*.ts` | Anonymous sign-in. On native it is persisted in expo-sqlite so the same account survives restarts |
+| `src/context/live-data.tsx` | Subscribes to `/slaves`, `/master/airC`, `/bridge/lastSeen`. Maps slaves to radiator inlet/outlet by IEEE (`POSITION_BY_IEEE`: FC28 = inlet, FD70 = outlet; add new boards here) and works out bridge freshness |
+| `src/hooks/use-device-config.ts` | Reads `/config`, `/configStatus`, `/master`. Writes the whole `/config` with a server-timestamp `rev` and derives the sync state (sending / applied / rejected / timeout) |
+| `src/context/settings.tsx` | Local preferences (language, theme), stored on the device |
+| `src/constants/sensors.ts` | Sensor definitions, units, thresholds |
+| `src/i18n/translations.ts` | English and Spanish strings |
+| `src/components/` | UI building blocks (cards, graph, inputs, pickers) |
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run
 
 ```bash
-npm run reset-project
+cd frostkernApp
+npm install
+cp .env.example .env.local
+npx expo start
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Fill `.env.local` with the Firebase web app config (Firebase console → Project settings → Your apps → Web app).
+These values are not secrets; access is protected by the database rules.
+Then open the app in Expo Go, an emulator, or the browser (`w`).
 
-### Other setup steps
+Native builds:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+npx expo run:ios
+```
 
-## Learn more
+```bash
+npx expo run:android
+```
 
-To learn more about developing your project with Expo, look at the following resources:
+The iOS bundle id is `com.frostkern.app`. The generated `ios/` and `android/` folders are not committed.
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+## Firebase setup
 
-## Join the community
+1. Create a Realtime Database and enable **Anonymous** sign-in under Authentication.
+2. Rules: allow read/write only to signed-in users (`auth != null`). The ESP32 uses the database secret and is not affected.
+3. Put the same database URL in the app's `.env.local` and in the ESP32's `menuconfig`.
 
-Join our community of developers creating universal apps.
+## Lint
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+```bash
+npm run lint
+```

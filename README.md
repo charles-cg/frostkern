@@ -1,91 +1,88 @@
-# FrostKern — firmware STM32 y receptor XIAO
+# FrostKern
 
-Codigo para dos roles de STM32WBA55: un Master/coordinador Zigbee y hasta dos
-Slaves configurables. La validacion fisica reportada se realizo con un Master
-y un Slave. La XIAO ESP32-C5 recibe las mediciones del Master mediante UART.
+FrostKern is a battery-powered wireless monitor for a liquid cooling loop. The demo rig is a simulated car engine coolant loop.
+Small sensor boards on the loop measure coolant temperature and flow and send the readings over Zigbee to a controller board.
+The controller drives the radiator and A/C fans and forwards everything through an ESP32 to Firebase.
+A mobile app shows live readings and changes the fan settings.
 
-## Implementado
+```
+ Target boards (Zigbee sleepy end devices)        Controller board (Zigbee coordinator)
+ ┌───────────────────────────┐   Zigbee 802.15.4  ┌────────────────────────────────┐
+ │ STM32WBA55 on wba55_v1    │ ─────────────────▶ │ STM32WBA55 on wba55_v1         │
+ │ NTC temperature           │                    │ DS18B20 A/C air temperature    │
+ │ YF-B7 flow sensor         │                    │ Radiator + A/C fans (L298N PWM)│
+ │ 4×AA battery              │                    └───────────────┬────────────────┘
+ └───────────────────────────┘                                    │ UART v1 (USART2, 115200)
+                                                                  ▼
+                                                   ┌────────────────────────────────┐
+                                                   │ XIAO ESP32-C5 (station mode)   │
+                                                   └───────────────┬────────────────┘
+                                                                   │ HTTPS (RTDB REST)
+                                                                   ▼
+                                                   ┌────────────────────────────────┐
+                                                   │ Firebase Realtime Database     │
+                                                   └───────────────┬────────────────┘
+                                                                   │ Firebase SDK
+                                                                   ▼
+                                                   ┌────────────────────────────────┐
+                                                   │ frostkernApp (Expo / RN)       │
+                                                   └────────────────────────────────┘
+```
 
-- Lectura NTC y pulsos del caudalimetro YF-B7 en Slave.
-- Reportes Zigbee de temperatura (centi-C) y caudal (mL/min).
-- Bridge UART binario con CRC y receptor Arduino para temperatura/caudal.
-- Estado valido/vencido y edad independientes para cada variable.
-- Persistencia de red en Flash, registro IEEE y recuperacion de conexion.
-- Conexion Wi-Fi opcional en XIAO. La publicacion a Firebase/backend queda pendiente.
+The code and docs also call the controller the **Master** and the target boards the **Slaves**.
 
-Las pruebas en PCB confirmaron cambios de temperatura/caudal, recepcion hasta
-la XIAO, vencimiento de datos al apagar Slave y recuperacion tras reiniciar
-Slave o Master. La reconexion ante una perdida prolongada del padre requiere
-su prueba especifica; un reinicio corto del Master no confirma ese mecanismo.
+## Repository layout
 
-## Carpetas actuales
+| Folder | What it is | Docs |
+|---|---|---|
+| [`hardware/wba55_v1`](hardware/wba55_v1) | KiCad 10 project for the custom STM32WBA55 board used as both controller and target: schematic, PCB, footprints, JLCPCB fabrication files, BOM | [README](hardware/wba55_v1/README.md) |
+| [`FrostKernST`](FrostKernST) | STM32 firmware, **STM32CubeIDE** implementation (Master and Slave build profiles in one project), with host-side unit tests | [README (es)](FrostKernST/README.md), [UART protocol](FrostKernST/docs/UART_PROTOCOL.md) |
+| [`firmware/master`](firmware/master), [`firmware/slave`](firmware/slave), [`firmware/common`](firmware/common) | STM32 firmware, **CubeMX + CMake** implementation (two projects plus shared code). Adds slave battery telemetry and low-power sampling | [README](firmware/README.md) |
+| [`firmware/esp32/station`](firmware/esp32/station) | ESP-IDF firmware for the XIAO ESP32-C5. Bridges the Master's UART to Firebase and syncs fan settings from the app | [README](firmware/esp32/station/README.md) |
+| [`ESP32/FrostKern_UART_Receiver`](ESP32/FrostKern_UART_Receiver) | Earlier Arduino receiver for the same UART link (serial console only). Kept as a reference and bench tool | [FrostKernST README (es)](FrostKernST/README.md) |
+| [`frostkernApp`](frostkernApp) | Mobile app (Expo / React Native, iOS, Android, web) | [README](frostkernApp/README.md) |
+| [`firmware/docs`](firmware/docs) | Design documents: FreeRTOS runtime plan, pin map, roadmap | |
+| [`docs`](docs) | System architecture: data flow, UART frames, Zigbee link, Firebase layout | [ARCHITECTURE](docs/ARCHITECTURE.md) |
 
-| Carpeta | Uso |
+### Two STM32 firmware implementations
+
+The repository holds two STM32 implementations, written in parallel by the team. Both run on the same `wba55_v1` board.
+Both speak the same **UART v1** frame contract to the ESP32, so the ESP32 station and the app work with either one.
+
+| | `FrostKernST` | `firmware/master` + `firmware/slave` |
+|---|---|---|
+| Tooling | STM32CubeIDE project, one `.ioc`, Master/Slave build configurations | STM32CubeMX → CMake, VS Code + STM32CubeCLT, one project per role |
+| Base | ST Zigbee FreeRTOS examples | ST `Zigbee_OnOff_*_FreeRtos` examples |
+| Slave → Master | Standard ZCL attribute reporting (temperature, flow) | One manufacturer-specific APS frame (cluster `0xFC00`) carrying temperature, flow, battery, faults, mode |
+| Extra | DS18B20 A/C air sensor, fan PWM, Zigbee persistence and recovery, large host test suite | Everything in the left column ported over, plus slave battery (`0x15` frame), Idle/Active sampling with power-gated sensors, per-board NTC calibration |
+
+## Quick start
+
+| Goal | Steps |
 |---|---|
-| `FrostKernST` | Proyecto STM32CubeIDE: perfiles Master y Slave |
-| `ESP32/FrostKern_UART_Receiver` | Sketch Arduino de la XIAO ESP32-C5 |
-| `ESP32/tests` | Pruebas en PC del receptor |
-| `firmware/docs` | Documentacion de diseno previa; consultar el protocolo implementado indicado abajo |
-| `frostkernApp` | Aplicacion web del equipo |
+| Open the board | Open `hardware/wba55_v1/wba55_v1.kicad_pro` in KiCad 10 |
+| Build STM32 firmware (CubeIDE) | See [FrostKernST/README.md](FrostKernST/README.md) |
+| Build STM32 firmware (CMake) | See [firmware/README.md](firmware/README.md) |
+| Build ESP32 station | See [firmware/esp32/station/README.md](firmware/esp32/station/README.md) |
+| Run the app | See [frostkernApp/README.md](frostkernApp/README.md) |
 
-## Descargar y compilar STM32
+## Tests that run on a PC
 
-1. Clona este repositorio y selecciona la rama `RTOS`. Evita importar el
-   proyecto directamente desde una vista de ZIP sin extraer.
-2. Instala STM32CubeIDE, STM32Cube_FW_WBA_V1.10.0 y el paquete X-CUBE-FREERTOS
-   correspondiente al proyecto (rutas actuales de 1.3.1).
-3. Importa `FrostKernST` como proyecto existente. El nombre interno es `FrostKern`.
-4. Revisa los recursos enlazados, las rutas de includes/librerias y las
-   variables del proyecto: la configuracion heredada apunta al SDK instalado
-   en la computadora de desarrollo. Ajusta esas ubicaciones si tu instalacion
-   es distinta; las dependencias no estan embebidas en este repositorio.
-5. Refresh/F5, Clean y Build del perfil Master; repite con Slave. El enlace
-   usa FFD para Master y RFD para Slave.
-6. Programa cada PCB con su ELF: `Master/FrostKern.elf` o `Slave/FrostKern.elf`.
-   Usa SWD a 1000 kHz; pulsa F8 si Debug se detiene en main().
+These simulate the HAL, Zigbee stack and radio. They don't replace testing on the boards.
 
-Las carpetas Master/Slave/Debug se generan al compilar. Conservar los `.ld`,
-`.project`, `.cproject`, `.settings` y `.ioc` versionados. El linker reserva
-24 KiB finales para persistencia; borrar toda la Flash tambien borra esa red.
-
-## Cargar el receptor XIAO
-
-1. Instala el soporte ESP32 en Arduino IDE y selecciona XIAO_ESP32C5.
-   El entorno del equipo usa Arduino IDE 2.3.11 y core Espressif 3.3.12.
-2. Abre `ESP32/FrostKern_UART_Receiver/FrostKern_UART_Receiver.ino`, manteniendo
-   los archivos `.c/.h` que lo acompanan. Activa USB CDC On Boot.
-3. Sube el sketch y abre el Monitor Serie a 115200.
-4. Para el montaje externo de prueba: Master PA12/TX -> XIAO D7/GPIO12/RX y
-   GND -> GND. XIAO fuera del zocalo alimentada por USB; Master/Slave con pilas.
-   Deja 5 V/3V3 sin unir entre equipos. No unas USB normal de XIAO y la fuente
-   VESP32 de la PCB a la vez en el montaje con el modulo insertado.
-
-El sketch compila por defecto usando `wifi_config.example.h`, con Wi-Fi apagado.
-Para configurar tu red, copia ese archivo como `wifi_config.h`, pon
-`FROSTKERN_WIFI_ENABLED` a 1 y completa SSID/clave localmente. Git ignora ese
-archivo local. Nunca pongas claves reales en el ejemplo versionado.
-
-## Protocolo y pruebas
-
-El contrato implementado esta en [UART_PROTOCOL.md](FrostKernST/docs/UART_PROTOCOL.md).
-Es UART v1 con temperatura TYPE 0x10 y caudal TYPE 0x12; algunos documentos
-de diseno anteriores de `firmware/docs` describen un contrato diferente.
-No transmitas structs C crudos ni mezcles ambos contratos.
-
-Instrucciones de placa: [LEEME_TEMPERATURA_CAUDAL.md](FrostKernST/LEEME_TEMPERATURA_CAUDAL.md).
-Persistencia: [LEEME_PERSISTENCIA.md](FrostKernST/LEEME_PERSISTENCIA.md).
-
-Con GCC/G++ y Python instalados, desde `FrostKernST`:
-
-```sh
-python3 tests/run_all_tests.py
+```bash
+python3 FrostKernST/tests/run_all_tests.py     # CubeIDE firmware
+sh firmware/common/test/run.sh                 # shared CMake firmware code
+sh firmware/esp32/station/test/run.sh          # ESP32 config sync
+bash ESP32/tests/run.sh                        # Arduino receiver
 ```
 
-Para el receptor, desde `ESP32` en un entorno con Bash/GCC/G++:
+## Secrets
 
-```sh
-bash tests/run.sh
-```
+The repository contains no credentials. Each component reads them from a local file that git ignores:
 
-Estas pruebas de PC simulan HAL/SDK/radio. No reemplazan Clean/Build en
-CubeIDE, compilacion en Arduino IDE ni validacion del conjunto en PCB.
+| Component | File | Contents |
+|---|---|---|
+| ESP32 station | `firmware/esp32/station/sdkconfig` (via `idf.py menuconfig`) | Wi-Fi SSID/password, Firebase URL, database secret |
+| Arduino receiver | `ESP32/FrostKern_UART_Receiver/wifi_config.h` (copy of `wifi_config.example.h`) | Wi-Fi, Firebase |
+| App | `frostkernApp/.env.local` (copy of `.env.example`) | Firebase web config |
