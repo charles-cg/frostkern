@@ -1,0 +1,5 @@
+(fp_lib_table
+	(version 7)
+	(lib (name "MLPF_FOOTPRINTS") (type "KiCad") (uri "${KIPRJMOD}/footprints/MLPF_FOOTPRINTS.pretty") (options "") (descr "ST MLPF RF filter footprint"))
+	(lib (name "easyeda2kicad") (type "KiCad") (uri "${KIPRJMOD}/footprints/easyeda2kicad.pretty") (options "") (descr "Footprints imported from LCSC/EasyEDA with easyeda2kicad"))
+)
